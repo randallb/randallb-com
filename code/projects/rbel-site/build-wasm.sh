@@ -3,7 +3,7 @@
 set -eu
 repo=${1:?Usage: build-wasm.sh CWP_CHECKOUT OUTPUT}
 output=${2:?Usage: build-wasm.sh CWP_CHECKOUT OUTPUT}
-expected=29ffb913ef2d1e5b2ebd1d68c3dd246cdb521b45
+expected=b90d7fcffa3846bb023d72d0f7f38b6345a82c16
 actual=$(git -C "$repo" rev-parse HEAD)
 [ "$actual" = "$expected" ] || { echo "Expected CWP $expected, found $actual" >&2; exit 1; }
 [ -z "$(git -C "$repo" status --porcelain -- areas/rbel coworkers/rbel-bootstrap)" ] || { echo 'RBel source has uncommitted changes' >&2; exit 1; }
