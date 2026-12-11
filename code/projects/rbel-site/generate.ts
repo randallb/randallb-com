@@ -23,7 +23,7 @@ let commentary: typeof documentTokens = Object.assign([], {links: documentTokens
 function flushCommentary() {
   if (!commentary.length) return;
   const html = marked.parser(commentary);
-  if (html.trim()) grouped.push({type:'html', raw:commentary.map(t => t.raw).join(''), block:true, pre:false, text:`<div data-rbel-literate-only hidden>${html}</div>`});
+  if (html.trim()) grouped.push({type:'html', raw:commentary.map(t => t.raw).join(''), block:true, pre:false, text:`<div class="rbel-prose-block" data-rbel-literate-only hidden><div class="rbel-block-label">Prose</div>${html}</div>`});
   commentary = Object.assign([], {links: documentTokens.links});
 }
 for (const token of documentTokens) {
@@ -51,16 +51,18 @@ const tokens = grouped.flatMap(token => {
     const expression = token.text.split(/^\s*(?:=>|~=>)\s*$/m)[0].trim();
     if (!expression) throw Error('Runnable RBel block needs an expression');
     content = `<section class="rbel-runner" data-source="${escape(sourceUrl)}"><label>RBel expression<textarea spellcheck="false">${escape(expression)}</textarea></label><div><button type="button" class="rbel-run">Run</button> <button type="button" class="rbel-stop" disabled>Stop</button></div><pre class="rbel-result" aria-live="polite">Ready.</pre></section>`;
+  } else if ((string && !bound) || prose) {
+    content = `<div class="rbel-block-content">${marked.parse(token.text, {async:false})}</div>`;
   } else {
     content = `<pre><code class="language-rbel" data-rbel-kind="${string ? 'string' : prose ? 'prose' : 'code'}">${escape(token.text)}\n</code></pre>`;
   }
   const showCode = args.includes('show=reading') && !string && !example && !prose;
   const figure = `<figure class="rbel-block rbel-block-${label.toLowerCase()}"${((example && args.includes('runnable')) || showCode) && !isPending ? '' : ' data-rbel-literate-only hidden'}><figcaption>${label}${binding ? ` · ${escape(binding.slice(5))}` : ''}${pending}</figcaption>${content}</figure>`;
-  const reading = pageString ? `<div data-rbel-reading-only>${marked.parse(token.text, {async:false})}</div>` : '';
-  return [{type:'html' as const, raw:token.raw, block:true, pre:false, text:reading + figure}];
+  const visibleString = pageString ? `<div class="rbel-rendered-string"><div class="rbel-block-label" data-rbel-literate-only hidden>String</div>${marked.parse(token.text, {async:false})}</div>` : figure;
+  return [{type:'html' as const, raw:token.raw, block:true, pre:false, text:visibleString}];
 });
 const rendered = marked.parser(tokens);
-const content = `<nav class="rbel-views" aria-label="Document view" hidden><button type="button" data-rbel-view="reading" aria-pressed="true">Reading</button><button type="button" data-rbel-view="literate" aria-pressed="false">Literate</button><button type="button" data-rbel-view="source" aria-pressed="false">Source</button></nav><noscript><p><a href="${escape(sourceUrl)}">View raw source</a></p></noscript><div data-rbel-panel="reading">${rendered}</div><section data-rbel-panel="source" hidden aria-label="Complete RBel source"><div class="rbel-source-heading"><span>Complete RBel source</span><a href="${escape(sourceUrl)}">Open raw source</a></div><pre class="rbel-source"><code class="rbel-source-code" data-source="${escape(sourceUrl)}">Loading source…</code></pre></section>`;
+const content = `<nav class="rbel-views" aria-label="Document view" hidden><button type="button" data-rbel-view="reading" aria-pressed="true">Reading</button><button type="button" data-rbel-view="literate" aria-pressed="false">Literate</button><button type="button" data-rbel-view="source" aria-pressed="false">Source</button></nav><noscript><p><a href="${escape(sourceUrl)}">View raw source</a></p></noscript><div data-rbel-panel="reading" data-rbel-mode="reading">${rendered}</div><section data-rbel-panel="source" hidden aria-label="Complete RBel source"><div class="rbel-source-heading"><span>Complete RBel source</span><a href="${escape(sourceUrl)}">Open raw source</a></div><pre class="rbel-source"><code class="rbel-source-code" data-source="${escape(sourceUrl)}">Loading source…</code></pre></section>`;
 const runtime = await RbelRuntime.create(wasm);
 const readingHeadings = documentTokens.flatMap(token => {
   if (token.type !== 'code') return [];
