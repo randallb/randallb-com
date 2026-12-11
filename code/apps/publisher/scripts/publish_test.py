@@ -157,6 +157,34 @@ class PublishTests(unittest.TestCase):
         with self.assertRaises(subprocess.CalledProcessError):
             build(self.source, self.output)
 
+    @unittest.skipUnless(shutil.which('deno') and (Path(os.environ.get('RBEL_WASM', Path(__file__).resolve().parents[3] / 'projects/rbel-site/rbel.wasm')).is_file()), 'built RBel Wasm required')
+    def test_page_record_can_describe_project_alternate_and_social_image(self):
+        page = '''# RBel
+
+```rbel code id=site-record
+(set site/page '((title "RBel & friends") (description "An <example>")
+  (path "/projects/rbel") (alternate "project-index")
+  (social-image "/assets/card.png?v=2") (social-image-type "image/png")
+  (social-image-width "1200") (social-image-height "630")
+  (social-image-alt "RBel & friends")))
+```
+'''
+        source = self.source / 'project.rbel.md'
+        source.write_text(page)
+        self.manifest['routes']['/project'] = {'file': source.name, 'format': 'rbel', 'content_type': 'text/html'}
+        self.write_manifest()
+        build(self.source, self.output)
+        site = json.loads((self.output / 'site-content.json').read_text())
+        html = (self.output / 'assets' / site['routes']['/project']['asset'].lstrip('/')).read_text()
+        self.assertIn('type="application/json" title="Project index" href="/projects.json"', html)
+        self.assertIn('property="og:title" content="RBel &amp; friends"', html)
+        self.assertIn('property="og:description" content="An &lt;example&gt;"', html)
+        self.assertIn('property="og:image" content="https://randallb.com/assets/card.png?v=2"', html)
+        self.assertIn('property="og:image:width" content="1200"', html)
+        source.write_text(page.replace('(social-image-width "1200")', '(social-image-width "0")'))
+        with self.assertRaises(subprocess.CalledProcessError):
+            build(self.source, self.output)
+
     def test_drive_edit_changes_build_and_revision_without_code_change(self):
         first = build(self.source, self.output)
         (self.source / 'page.html').write_text('second')

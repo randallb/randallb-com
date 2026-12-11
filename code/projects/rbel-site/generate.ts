@@ -46,18 +46,29 @@ if (recordTokens.length) {
   if (legacyLayout) throw Error('A site/page record requires the shared layout');
   const record = recordTokens[0];
   if (record.type !== 'code' || !(record.lang ?? '').split(/\s+/).includes('code') || !(record.lang ?? '').split(/\s+/).includes('rbel')) throw Error('The site/page record must be an RBel code block');
-  const reader = '```rbel code\n(def site/record-value (key) (let entry (get key site/page) (if entry (cadr entry) "")))\n(def site/record-text (separator) (apply append (list (site/record-value \'title) separator (site/record-value \'description) separator (site/record-value \'path) separator (site/record-value \'feed))))\n```';
+  const keys = ['title', 'description', 'path', 'feed', 'alternate', 'social-image', 'social-image-type', 'social-image-width', 'social-image-height', 'social-image-alt'];
+  const fields = keys.map(key => `(site/record-value '${key})`).join(' separator ');
+  const reader = `\`\`\`rbel code\n(def site/record-value (key) (let entry (get key site/page) (if entry (cadr entry) "")))\n(def site/record-text (separator) (apply append (list ${fields})))\n\`\`\``;
   const separator = `SITE_RECORD_${crypto.randomUUID()}_`;
   const value = runtime.evaluateDocumentsText([['record.rbel.md', record.raw], ['reader.rbel.md', reader]], 'site/record-text', separator);
   if (typeof value !== 'string') throw Error('Page record fields must be text');
   const parts = value.split(separator);
-  if (parts.length !== 4) throw Error('Invalid page record');
-  const [recordTitle, description, path, feed] = parts;
+  if (parts.length !== keys.length) throw Error('Invalid page record');
+  const [recordTitle, description, path, feed, alternate, image, imageType, imageWidth, imageHeight, imageAlt] = parts;
   if (!recordTitle.trim() || !description.trim() || !/^\/(?!\/)[A-Za-z0-9._~/-]*$/.test(path) || path.split('/').some(part => part === '.' || part === '..')) throw Error('Page record needs a title, description, and an absolute canonical path');
   if (feed && feed !== 'writing') throw Error('Unknown page feed');
+  if (alternate && alternate !== 'project-index') throw Error('Unknown page alternate');
+  if (image || imageType || imageWidth || imageHeight || imageAlt) {
+    if (!/^\/(?!\/)[A-Za-z0-9._~/%?=&-]+$/.test(image) || image.split('?')[0].split('/').some(part => part === '.' || part === '..') || imageType !== 'image/png' || !/^[1-9][0-9]*$/.test(imageWidth) || !/^[1-9][0-9]*$/.test(imageHeight) || !imageAlt.trim()) throw Error('Invalid social image metadata');
+  }
   title = escapeMetadata(recordTitle.replace(/[\r\n]+/g, ' '));
   pageHead = `<meta name="description" content="${escapeMetadata(description)}"><link rel="canonical" href="https://randallb.com${escapeMetadata(path)}">`;
   if (feed === 'writing') pageHead += '<link rel="alternate" href="/feed" title="Randall Bennett — Writing" type="application/rss+xml">';
+  if (alternate === 'project-index') pageHead += '<link rel="alternate" type="application/json" title="Project index" href="/projects.json">';
+  if (image) {
+    const properties = [['og:title', recordTitle], ['og:type', 'website'], ['og:url', `https://randallb.com${path}`], ['og:description', description], ['og:site_name', 'randallb.com'], ['og:image', `https://randallb.com${image}`], ['og:image:type', imageType], ['og:image:width', imageWidth], ['og:image:height', imageHeight], ['og:image:alt', imageAlt]];
+    pageHead += properties.map(([name, content]) => `<meta property="${name}" content="${escapeMetadata(content)}">`).join('');
+  }
 }
 const fence = '`'.repeat(3);
 const metadata = `${fence}rbel string bind=site/page-title\n${title}\n${fence}\n\n${fence}rbel string bind=site/title-suffix\n · Randall Bennett\n${fence}\n\n${fence}rbel string bind=site/page-head\n${pageHead}\n${fence}\n\n${fence}rbel string bind=site/nav-project\n\n${fence}\n\n${fence}rbel string bind=site/nav-writing\n\n${fence}\n\n${fence}rbel string bind=site/footer-content\n<span>Randall Bennett</span><span><a href="/projects">Projects</a> · <a href="/projects.json">Project data</a></span>\n${fence}\n`;
