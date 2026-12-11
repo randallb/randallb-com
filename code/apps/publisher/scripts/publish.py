@@ -150,7 +150,8 @@ def build(source: Path, output: Path):
             raise ValueError("The /_rbel/ paths are reserved for generated assets")
         wasm_path = Path(os.environ.get("RBEL_WASM", RBEL / "rbel.wasm"))
         assets = {"/_rbel/rbel.wasm": (wasm_path.read_bytes(), "application/wasm"),
-                  "/_rbel/style.css": ((RBEL / "style.css").read_bytes(), "text/css; charset=utf-8")}
+                  "/_rbel/style.css": ((RBEL / "style.css").read_bytes(), "text/css; charset=utf-8"),
+                  "/_rbel/layout.css": ((RBEL / "layout.css").read_bytes(), "text/css; charset=utf-8")}
         with tempfile.TemporaryDirectory(prefix="rbel-js-") as temp:
             for name in ("main", "worker"):
                 output_js = Path(temp) / (name + ".js")

@@ -1,10 +1,18 @@
 # RBel pages
 
-The publisher accepts a mapped `.rbel.md` source with `"format": "rbel"` and `"content_type": "text/html; charset=utf-8"`. A document's `site/render` function receives its rendered prose and returns the full HTML page. Write code and prose together; mark a code block with `id=site-render` to omit the page-generation function from the displayed article. The publisher uses the document through the RBel Wasm bridge and renders Markdown with the pinned `marked` library.
+The publisher accepts a mapped `.rbel.md` source with `"format": "rbel"` and `"content_type": "text/html; charset=utf-8"`. New pages use the shared literate RBel layout in `layout.rbel.md`, the shared `layout.css`, and the site’s `/assets/theme.css`. The first level-one heading supplies the page title. The publisher renders Markdown with the pinned `marked` library; RBel builds the shared page shell and the publisher inserts the rendered article into its content slot. This avoids transferring long articles through the Wasm text bridge. Existing documents that define `site/render` retain their own layout for compatibility. Use the `site/` names for shared layout bindings.
+
+For page-specific head metadata, add a `rbel string bind=site/page-head id=site-head` fence. A project page can set `site/nav-project` in a string fence marked `id=site-nav` to ` aria-current="page"`. These layout blocks appear in source view, not reading view. See `fixtures/project.rbel.md` for an example.
 
 A fence marked `rbel example runnable` creates an editable example. The expression before an optional `=>` or `~=>` is its starting input. Each example runs in a worker with the definitions from its own page. Stop and a 15-second timeout terminate it. Ordinary RBel code fences are highlighted. The highlighter is lexical, and the current runtime supports self-contained examples with no RBel filesystem or network capability.
 
 The publisher adds shared `/_rbel/` routes and a source route for each distinct page. These routes are reserved, and page sources become publicly readable when the site is published. The WASI bridge is experimental and 7.7 MiB; initialization and download cost have not been optimized. Author-provided Markdown and generated HTML are trusted, not sanitized. Relative `load` dependencies are not supported by this self-contained document host.
+
+## Reading and source views (local preview)
+
+RBel pages open in a reading view with quiet labels for code, string, and example blocks. The source view fetches the complete original document, preserves it for selection and copying, and links to the raw source. Highlighting gives clear literal values and quoted data a data color, highlights a small set of unambiguous top-level code forms, and leaves uncertain names neutral. It is intentionally conservative rather than a complete semantic analysis. The existing editable example runner remains available in the reading view.
+
+The local comparison fixture at `fixtures/style-guide.rbel.md` is an excerpt of the RBel style guide with illustrative code, string and example blocks. Use `preview.py --page` to preview it. Long articles use the shared layout's content slot; direct large text transfers through the bridge remain slow, including for legacy custom renderers.
 
 ## Build and preview
 
@@ -23,11 +31,11 @@ Use the existing publisher with a synced Website folder and an explicitly mapped
 python3 preview.py --source '/path/to/Website' --wasm "$PWD/rbel.wasm" --port 8766
 ```
 
-Open http://127.0.0.1:8766/try-rbel. The preview copies the mapped content into a temporary folder, adds the RBel page and uses the real publisher and Worker. It does not change Drive or deploy. Production analytics are disabled in this preview.
+Open http://127.0.0.1:8766/try-rbel. The preview copies the mapped content into a temporary folder, substitutes the selected RBel page and uses the real publisher and Worker. It does not change Drive or deploy. Production analytics are disabled in this preview. The local `example.rbel.md` uses the shared layout; the currently published Try RBel source still defines the legacy custom layout and can be migrated after the preview is reviewed.
 
 ```sh
-deno check runtime.ts main.ts worker.ts generate.ts preview.ts runtime_test.ts
-RBEL_WASM="$PWD/rbel.wasm" deno test --allow-read --allow-env runtime_test.ts
+deno check runtime.ts main.ts worker.ts generate.ts preview.ts highlight.ts highlight_test.ts runtime_test.ts
+RBEL_WASM="$PWD/rbel.wasm" deno test --allow-read --allow-env highlight_test.ts runtime_test.ts
 cd ../../apps/publisher && deno task check
 ```
 

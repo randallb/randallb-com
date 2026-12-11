@@ -1,3 +1,17 @@
+import { highlightCode, highlightSource, type Part } from './highlight.ts';
+for (const block of document.querySelectorAll<HTMLElement>('.shell-command')) {
+  const button = block.querySelector<HTMLButtonElement>('button');
+  const code = block.querySelector<HTMLElement>('code');
+  if (!button || !code || !navigator.clipboard?.writeText) continue;
+  button.hidden = false;
+  let reset: ReturnType<typeof setTimeout>;
+  button.addEventListener('click', async () => {
+    clearTimeout(reset);
+    try { await navigator.clipboard.writeText(code.textContent ?? ''); button.textContent = 'Copied'; }
+    catch { button.textContent = 'Copy failed'; }
+    reset = setTimeout(() => { button.textContent = 'Copy'; }, 2000);
+  });
+}
 for (const section of document.querySelectorAll<HTMLElement>('.rbel-runner')) {
   const input = section.querySelector<HTMLTextAreaElement>('textarea')!;
   const result = section.querySelector<HTMLElement>('.rbel-result')!;
@@ -15,15 +29,38 @@ for (const section of document.querySelectorAll<HTMLElement>('.rbel-runner')) {
     stop.onclick = () => { clearTimeout(timeout); result.textContent = 'Stopped.'; finish(); };
   };
 }
-for (const code of document.querySelectorAll<HTMLElement>('code.language-rbel')) {
-  const text = code.textContent ?? ''; code.textContent = '';
-  const tokens = /(;[^\n]*|"(?:\\.|[^"\\])*"|\\[^\s()]+|[()]|\b(?:def|fn|if|let|do|set|nil|t)\b|\b\d+\b)/g;
-  let end = 0;
-  for (const match of text.matchAll(tokens)) {
-    code.append(document.createTextNode(text.slice(end, match.index)));
-    const span = document.createElement('span'); span.textContent = match[0];
-    span.className = match[0].startsWith(';') ? 'comment' : match[0].startsWith('"') ? 'string' : /^(def|fn|if|let|do|set|nil|t)$/.test(match[0]) ? 'keyword' : 'token';
-    code.append(span); end = match.index! + match[0].length;
+function paint(code: HTMLElement, parts: Part[]) {
+  code.replaceChildren();
+  for (const part of parts) {
+    if (part.kind === 'neutral') { code.append(document.createTextNode(part.text)); continue; }
+    const span = document.createElement('span'); span.className = `rbel-${part.kind}`; span.textContent = part.text; code.append(span);
   }
-  code.append(document.createTextNode(text.slice(end)));
+}
+for (const code of document.querySelectorAll<HTMLElement>('code.language-rbel')) {
+  const text = code.textContent ?? '';
+  const kind = code.dataset.rbelKind;
+  if (kind === 'string') paint(code, [{text, kind:'data'}]);
+  else if (kind !== 'prose') paint(code, highlightCode(text));
+}
+let sourceLoaded = false;
+async function loadSource() {
+  const code = document.querySelector<HTMLElement>('.rbel-source-code');
+  if (!code || sourceLoaded) return;
+  try {
+    const response = await fetch(code.dataset.source!);
+    if (!response.ok) throw new Error('Unable to load source');
+    paint(code, highlightSource(await response.text())); sourceLoaded = true;
+  } catch { code.textContent = 'Unable to load source. Use the raw source link above.'; }
+}
+const views = document.querySelector<HTMLElement>('.rbel-views');
+if (views) {
+  const buttons = views.querySelectorAll<HTMLButtonElement>('[data-rbel-view]');
+  const panels = document.querySelectorAll<HTMLElement>('[data-rbel-panel]');
+  for (const button of buttons) button.addEventListener('click', () => {
+    const selected = button.dataset.rbelView;
+    if (selected === 'source') void loadSource();
+    for (const other of buttons) other.setAttribute('aria-pressed', String(other === button));
+    for (const panel of panels) panel.hidden = panel.dataset.rbelPanel !== selected;
+  });
+  views.hidden = false;
 }

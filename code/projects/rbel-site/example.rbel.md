@@ -13,11 +13,3 @@ The example can use definitions from this page.
 =>
 49
 ```
-
-```rbel code id=site-render
-(def site/render (content)
-  (apply append
-    (list "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Try RBel</title></head><body><main>"
-          content
-          "</main></body></html>")))
-```
