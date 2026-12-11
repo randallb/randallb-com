@@ -31,6 +31,29 @@ export class RbelRuntime {
     return new RbelRuntime(result.instance);
   }
 
+  startSession(name: string, source: string): void {
+    const exports = this.instance.exports as unknown as { rbel_enable_reuse(): void };
+    exports.rbel_enable_reuse();
+    this.evaluateDocumentText(name, source, '(fn (x) x)', '');
+  }
+
+  evaluateSession(expression: string): unknown {
+    const e = this.instance.exports as unknown as {
+      memory: WebAssembly.Memory; rbel_alloc(n: number): number; rbel_free(p: number, n: number): void;
+      rbel_eval(p: number, n: number, o: number, cap: number): number;
+    };
+    const input = new TextEncoder().encode(expression), capacity = 1024 * 1024;
+    const ptr = e.rbel_alloc(input.length + capacity);
+    try {
+      new Uint8Array(e.memory.buffer, ptr, input.length).set(input);
+      const length = e.rbel_eval(ptr, input.length, ptr + input.length, capacity);
+      if (length === -2147483648) throw new Error('RBel input or output exceeded its limit');
+      const output = new TextDecoder('utf-8', {fatal:true}).decode(new Uint8Array(e.memory.buffer, ptr + input.length, Math.abs(length)));
+      if (length < 0) throw new Error(output);
+      return JSON.parse(output);
+    } finally { e.rbel_free(ptr, input.length + capacity); }
+  }
+
   evaluateDocument(name: string, source: string, expression: string): unknown {
     return this.invoke([[name, source]], expression);
   }
