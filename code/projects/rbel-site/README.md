@@ -20,7 +20,7 @@ This is an RBel record: a list of `(key value)` entries. Title, description, and
 
 Project pages can add `(alternate "project-index")` for the JSON project index. To describe a social card, add `social-image` (a site-relative path), `social-image-type` (`"image/png"`), `social-image-width`, `social-image-height` (positive integer text), and `social-image-alt`. All five are required together. The publisher derives the social title, description and URL from the page record.
 
-A fence marked `rbel example runnable` creates an editable example. The expression before an optional `=>` or `~=>` is its starting input. Each example runs in a worker with the definitions from its own page. Stop and a 15-second timeout terminate it. Ordinary RBel code fences are highlighted. The highlighter is lexical, and the current runtime supports self-contained examples with no RBel filesystem or network capability.
+A fence marked `rbel example runnable` displays its authored example followed by an interactive prompt. New expressions run in the page's shared document REPL session and appear in the drawer history. Ordinary RBel code fences are highlighted.
 
 The publisher adds shared `/_rbel/` routes and a source route for each distinct page. These routes are reserved, and page sources become publicly readable when the site is published. The WASI bridge is experimental and 7.7 MiB; initialization and download cost have not been optimized. Author-provided Markdown and generated HTML are trusted, not sanitized. Relative `load` dependencies are not supported by this self-contained document host.
 
@@ -40,23 +40,20 @@ The local comparison fixture at `fixtures/style-guide.rbel.md` is an excerpt of 
 
 ## Page tools and REPL
 
-The fixed Page tools control opens Reading, Literate, Source and REPL. The REPL
-opens alongside the selected view and stays open when the view changes. It loads
-the current page's RBel definitions on first use and keeps a browser-local
-session until reset or navigation. Reset clears the session and its displayed
-history. Stop or the 15-second timeout ends the worker and resets the session.
-Runnable examples embedded in the document continue to use their own runners.
+The fixed Page tools control opens Reading, Literate, Source and REPL. The drawer and runnable examples share the page's document REPL session, initialized with its definitions. Example runs appear in the drawer history. Enter submits; Shift+Enter inserts a line break. Reset or Stop ends the shared session. The authored example displays its recorded result without automatically executing it. Browser command mode and saving are not supported.
+
+In Literate view, prose, strings, code and example blocks can be collapsed. Reading strings always reopen when switching back to Reading.
 
 ## Build and preview
 
-The bridge is built from CWP revision `15d146981edd71e0bec0f6f1aabb36dad20036be`. Use a clean checkout of that revision and its Nix development shell:
+The bridge is built from CWP revision `29ffb913ef2d1e5b2ebd1d68c3dd246cdb521b45`. Use a clean checkout of that revision and its Nix development shell:
 
 ```sh
 mkdir -p artifacts
 ./build-wasm.sh /path/to/coworker-protocol "$PWD/artifacts/rbel.wasm"
 ```
 
-The publisher uses the included `rbel.wasm`, pinned to SHA-256 `cfad0aeb462c2de6435a6eb3731ad8d0e038daa6868850575e0452a693ef741a`. Set `RBEL_WASM` to select an identical binary. A rebuild from the same source produced different bytes. The Wasm instruction sections matched; the data and symbol-name sections differed, with generated temporary paths and output filenames visible in the binaries. This identifies sources of variability but does not prove they explain every difference. Test and review a replacement before changing the pinned binary and digest.
+The publisher uses the included `rbel.wasm`, pinned to SHA-256 `4c41c9209f977d3674ba514568ce6d079f37987d7c0720d7c0afdef20dcb8ae5`. Set `RBEL_WASM` to select an identical binary. A rebuild from the same source produced different bytes. The Wasm instruction sections matched; the data and symbol-name sections differed, with generated temporary paths and output filenames visible in the binaries. This identifies sources of variability but does not prove they explain every difference. Test and review a replacement before changing the pinned binary and digest.
 
 Use the existing publisher with a synced Website folder and an explicitly mapped RBel page. To try the provided example without editing `site.json`, run from this directory:
 

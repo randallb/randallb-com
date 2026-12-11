@@ -19,7 +19,19 @@
 .rbel-repl-form textarea { display:block; box-sizing:border-box; width:100%; min-height:5rem; padding:.6rem; margin:.3rem 0; font:.9rem/1.5 ui-monospace,monospace; }
 .rbel-repl-actions { display:flex; gap:.4rem; flex-wrap:wrap; }
 .rbel-repl-status { color:var(--muted); }
+.rbel-repl .rbel-repl-heading button { padding:.2rem .45rem; border:0; font-size:.82rem; color:var(--muted); }
+.rbel-repl-controls { display:flex; align-items:center; gap:.35rem; }
+.rbel-repl-form .rbel-repl-entry { display:flex; align-items:flex-start; gap:.45rem; border-top:1px solid var(--line); padding-top:.65rem; }
+.rbel-repl-prompt { flex:none; color:var(--blue); white-space:nowrap; font:.88rem/1.5 ui-monospace,monospace; padding-top:.25rem; }
+.rbel-repl-form textarea { flex:1; min-width:0; min-height:1.8rem; margin:0; padding:.2rem 0; resize:vertical; border:0; outline:0; background:transparent; color:inherit; font:.88rem/1.5 ui-monospace,monospace; }
+.rbel-repl-form textarea:focus-visible { outline:2px solid var(--blue); outline-offset:2px; }
+.rbel-repl .rbel-repl-entry button { padding:.15rem .4rem; border:0; font-size:1rem; line-height:1.4; }
+.rbel-repl-hint { color:var(--muted); font-size:.75rem !important; }
+.rbel-repl-status:empty { display:none; }
 .rbel-block { margin:1.6rem 0; } .rbel-block figcaption { color:var(--muted); font-size:.75rem; font-weight:650; letter-spacing:.06em; text-transform:uppercase; margin-bottom:.35rem; }
+.rbel-block-disclosure > summary { color:var(--muted); font-size:.75rem; font-weight:650; letter-spacing:.06em; text-transform:uppercase; margin-bottom:.35rem; cursor:pointer; }
+.rbel-block-disclosure > summary:focus-visible { outline:2px solid var(--blue); outline-offset:2px; }
+[data-rbel-mode="reading"] .rbel-rendered-string > summary { display:none; }
 .rbel-block pre, .rbel-source { margin:0; padding:1rem; border:1px solid var(--line); border-radius:.25rem; background:var(--soft); overflow:auto; font: .92rem/1.65 ui-monospace,monospace; tab-size:2; }
 .rbel-block-string pre { border-left:3px solid light-dark(#14805e,#8bd9b5); }
 .rbel-runner { padding:1rem; border:1px solid var(--line); border-radius:.25rem; background:var(--soft); }
@@ -27,6 +39,18 @@
 .rbel-runner textarea { display:block; box-sizing:border-box; width:100%; min-height:6rem; padding:.8rem; margin:.5rem 0; font:.95rem/1.5 ui-monospace,monospace; }
 .rbel-runner button { padding:.45rem 1rem; margin:.4rem .5rem .5rem 0; font:inherit; cursor:pointer; }
 .rbel-runner .rbel-result { margin:.4rem 0 0; }
+.rbel-runner { padding:.8rem 1rem; }
+.rbel-runner-entry { display:flex; align-items:flex-start; gap:.5rem; }
+.rbel-example-history pre { margin:.15rem 0; padding:0; border:0; background:transparent; color:inherit; font:.9rem/1.5 ui-monospace,monospace; white-space:pre-wrap; overflow-wrap:anywhere; }
+.rbel-example-history { margin-bottom:.6rem; }
+.rbel-example-prompt { flex:none; white-space:nowrap; color:var(--blue); font:.9rem/1.5 ui-monospace,monospace; padding-top:.2rem; }
+.rbel-runner textarea { flex:1; min-width:0; min-height:1.8rem; padding:.2rem 0; margin:0; resize:vertical; border:0; background:transparent; color:inherit; font:.9rem/1.5 ui-monospace,monospace; }
+.rbel-runner textarea:focus-visible { outline:2px solid var(--blue); outline-offset:2px; }
+.rbel-runner button { padding:.1rem .35rem; margin:0; border:0; background:transparent; color:inherit; font-size:1rem; line-height:1.5; }
+.rbel-runner .rbel-stop { font-size:.8rem; }
+.rbel-runner .rbel-result { margin:.15rem 0 0; padding:0; border:0; background:transparent; font:.9rem/1.5 ui-monospace,monospace; white-space:pre-wrap; }
+.rbel-runner-hint { color:var(--muted); font-size:.75rem; }
+.rbel-runner .rbel-runner-hint { margin:.55rem 0 0; }
 .rbel-source-heading { display:flex; justify-content:space-between; align-items:baseline; gap:1rem; margin:.3rem 0 .8rem; font-size:.85rem; color:var(--muted); }
 .rbel-source { max-height:75vh; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; }
 .rbel-data { color:light-dark(#087857,#82dbac); } .rbel-code { color:light-dark(#6b36b4,#cbabff); font-weight:650; } .rbel-syntax { color:light-dark(#858990,#777e89); }

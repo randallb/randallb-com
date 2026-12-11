@@ -20,7 +20,7 @@ parser.add_argument('--route', default='/try-rbel')
 parser.add_argument('--port', default='8000')
 args = parser.parse_args()
 source = args.source.resolve(strict=True)
-expected_wasm = 'cfad0aeb462c2de6435a6eb3731ad8d0e038daa6868850575e0452a693ef741a'
+expected_wasm = '4c41c9209f977d3674ba514568ce6d079f37987d7c0720d7c0afdef20dcb8ae5'
 actual_wasm = hashlib.sha256(args.wasm.read_bytes()).hexdigest()
 if actual_wasm != expected_wasm:
     raise ValueError(f'Unexpected Wasm digest: {actual_wasm}; use the pinned artifact')
