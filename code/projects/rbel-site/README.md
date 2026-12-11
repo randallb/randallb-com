@@ -46,7 +46,7 @@ In Literate view, prose, strings, code and example blocks can be collapsed. Read
 
 ## Build and preview
 
-The bridge is built from CWP revision `29ffb913ef2d1e5b2ebd1d68c3dd246cdb521b45`. Use a clean checkout of that revision and its Nix development shell:
+The bridge is built from CWP revision `b90d7fcffa3846bb023d72d0f7f38b6345a82c16`. Use a clean checkout of that revision and its Nix development shell:
 
 ```sh
 mkdir -p artifacts
