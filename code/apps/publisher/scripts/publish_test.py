@@ -185,6 +185,53 @@ class PublishTests(unittest.TestCase):
         with self.assertRaises(subprocess.CalledProcessError):
             build(self.source, self.output)
 
+    @unittest.skipUnless(shutil.which('deno') and (Path(os.environ.get('RBEL_WASM', Path(__file__).resolve().parents[3] / 'projects/rbel-site/rbel.wasm')).is_file()), 'built RBel Wasm required')
+    def test_unbound_strings_render_in_order_and_other_blocks_stay_literate(self):
+        page = '''# Three views
+
+```rbel string
+First **bold** paragraph.
+```
+
+```rbel string bind=private-copy
+Bound copy.
+```
+
+```rbel string pending
+Not published as content.
+```
+
+```rbel code
+(def example-value () 1)
+```
+
+```rbel example
+(example-value)
+=> 1
+```
+
+```rbel type=string
+Second [link](/writing).
+```
+'''
+        source = self.source / 'views.rbel.md'
+        source.write_text(page)
+        self.manifest['routes']['/views'] = {'file': source.name, 'format': 'rbel', 'content_type': 'text/html'}
+        self.write_manifest()
+        build(self.source, self.output)
+        site = json.loads((self.output / 'site-content.json').read_text())
+        html = (self.output / 'assets' / site['routes']['/views']['asset'].lstrip('/')).read_text()
+        self.assertIn('data-rbel-view="literate"', html)
+        self.assertIn('<div data-rbel-reading-only><p>First <strong>bold</strong> paragraph.</p>', html)
+        self.assertIn('<div data-rbel-reading-only><p>Second <a href="/writing">link</a>.</p>', html)
+        self.assertLess(html.index('First <strong>'), html.index('Second <a '))
+        self.assertEqual(html.count('data-rbel-reading-only'), 2)
+        self.assertEqual(html.count('data-rbel-literate-only hidden'), 6)
+        self.assertNotIn('Not published as content.</p>', html)
+        self.assertNotIn('Bound copy.</p>', html)
+        source_route = next(r for r in site['routes'] if r.startswith('/_rbel/source/'))
+        self.assertEqual((self.output / 'assets' / site['routes'][source_route]['asset'].lstrip('/')).read_text(), page)
+
     def test_drive_edit_changes_build_and_revision_without_code_change(self):
         first = build(self.source, self.output)
         (self.source / 'page.html').write_text('second')

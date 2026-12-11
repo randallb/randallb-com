@@ -24,9 +24,9 @@ A fence marked `rbel example runnable` creates an editable example. The expressi
 
 The publisher adds shared `/_rbel/` routes and a source route for each distinct page. These routes are reserved, and page sources become publicly readable when the site is published. The WASI bridge is experimental and 7.7 MiB; initialization and download cost have not been optimized. Author-provided Markdown and generated HTML are trusted, not sanitized. Relative `load` dependencies are not supported by this self-contained document host.
 
-## Reading and source views (local preview)
+## Reading, literate and source views
 
-RBel pages open in a reading view with quiet labels for code, string, and example blocks. The source view fetches the complete original document, preserves it for selection and copying, and links to the raw source. Highlighting gives clear literal values and quoted data a data color, highlights a small set of unambiguous top-level code forms, and leaves uncertain names neutral. It is intentionally conservative rather than a complete semantic analysis. The existing editable example runner remains available in the reading view.
+RBel pages open in Reading view. Active, unbound `rbel string` or `rbel type=string` blocks render as Markdown at their position in the page. Bound strings and ordinary code are available in Literate view; pending blocks do not render as reading content. Editable runnable examples remain visible. Literate shows the formatted code and string blocks alongside the document prose. Source fetches the complete original document, preserves it for selection and copying, and links to the raw source. Highlighting gives clear literal values and quoted data a data color, highlights a small set of unambiguous top-level code forms, and leaves uncertain names neutral. It is intentionally conservative rather than a complete semantic analysis.
 
 The local comparison fixture at `fixtures/style-guide.rbel.md` is an excerpt of the RBel style guide with illustrative code, string and example blocks. Use `preview.py --page` to preview it. Long articles use the shared layout's content slot; direct large text transfers through the bridge remain slow, including for legacy custom renderers.
 
