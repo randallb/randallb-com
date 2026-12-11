@@ -16,7 +16,24 @@ const legacyLayout = documentTokens.some(token => {
   if (args[0] !== 'rbel' || args.includes('pending') || args.includes('string') || args.includes('type=string')) return false;
   return /^\s*\(def\s+site\/render(?=[\s(])/m.test(token.text);
 });
-const tokens = documentTokens.flatMap(token => {
+// Keep surrounding Markdown together so lists, HTML and reference links render
+// as one literate passage, while RBel blocks retain their individual behavior.
+const grouped: typeof documentTokens = Object.assign([], {links: documentTokens.links});
+let commentary: typeof documentTokens = Object.assign([], {links: documentTokens.links});
+function flushCommentary() {
+  if (!commentary.length) return;
+  const html = marked.parser(commentary);
+  if (html.trim()) grouped.push({type:'html', raw:commentary.map(t => t.raw).join(''), block:true, pre:false, text:`<div data-rbel-literate-only hidden>${html}</div>`});
+  commentary = Object.assign([], {links: documentTokens.links});
+}
+for (const token of documentTokens) {
+  if (token.type === 'code' && (token.lang ?? '').split(/\s+/)[0] === 'rbel') {
+    flushCommentary();
+    grouped.push(token);
+  } else commentary.push(token);
+}
+flushCommentary();
+const tokens = grouped.flatMap(token => {
   if (token.type !== 'code') return [token];
   const args: string[] = typeof token.lang === 'string' ? token.lang.split(/\s+/) : [];
   if (args[0] !== 'rbel') return [token];
@@ -38,14 +55,20 @@ const tokens = documentTokens.flatMap(token => {
     content = `<pre><code class="language-rbel" data-rbel-kind="${string ? 'string' : prose ? 'prose' : 'code'}">${escape(token.text)}\n</code></pre>`;
   }
   const showCode = args.includes('show=reading') && !string && !example && !prose;
-  const figure = `<figure class="rbel-block rbel-block-${label.toLowerCase()}"${((example && args.includes('runnable')) || prose || showCode) && !isPending ? '' : ' data-rbel-literate-only hidden'}><figcaption>${label}${binding ? ` · ${escape(binding.slice(5))}` : ''}${pending}</figcaption>${content}</figure>`;
+  const figure = `<figure class="rbel-block rbel-block-${label.toLowerCase()}"${((example && args.includes('runnable')) || showCode) && !isPending ? '' : ' data-rbel-literate-only hidden'}><figcaption>${label}${binding ? ` · ${escape(binding.slice(5))}` : ''}${pending}</figcaption>${content}</figure>`;
   const reading = pageString ? `<div data-rbel-reading-only>${marked.parse(token.text, {async:false})}</div>` : '';
   return [{type:'html' as const, raw:token.raw, block:true, pre:false, text:reading + figure}];
 });
 const rendered = marked.parser(tokens);
 const content = `<nav class="rbel-views" aria-label="Document view" hidden><button type="button" data-rbel-view="reading" aria-pressed="true">Reading</button><button type="button" data-rbel-view="literate" aria-pressed="false">Literate</button><button type="button" data-rbel-view="source" aria-pressed="false">Source</button></nav><noscript><p><a href="${escape(sourceUrl)}">View raw source</a></p></noscript><div data-rbel-panel="reading">${rendered}</div><section data-rbel-panel="source" hidden aria-label="Complete RBel source"><div class="rbel-source-heading"><span>Complete RBel source</span><a href="${escape(sourceUrl)}">Open raw source</a></div><pre class="rbel-source"><code class="rbel-source-code" data-source="${escape(sourceUrl)}">Loading source…</code></pre></section>`;
 const runtime = await RbelRuntime.create(wasm);
-const heading = documentTokens.find(token => token.type === 'heading' && token.depth === 1);
+const readingHeadings = documentTokens.flatMap(token => {
+  if (token.type !== 'code') return [];
+  const args = (token.lang ?? '').split(/\s+/);
+  if (args[0] !== 'rbel' || !(args.includes('string') || args.includes('type=string')) || args.includes('pending') || args.some((a: string) => a.startsWith('bind='))) return [];
+  return marked.lexer(token.text);
+});
+const heading = readingHeadings.find(token => token.type === 'heading' && token.depth === 1) ?? documentTokens.find(token => token.type === 'heading' && token.depth === 1);
 let title = escapeMetadata((heading && heading.type === 'heading' ? heading.text : 'RBel').replace(/[\r\n]+/g, ' '));
 let pageHead = '';
 if (recordTokens.length) {

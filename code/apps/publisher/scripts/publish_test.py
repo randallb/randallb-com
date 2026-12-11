@@ -189,6 +189,10 @@ class PublishTests(unittest.TestCase):
     def test_unbound_strings_render_in_order_and_other_blocks_stay_literate(self):
         page = '''# Three views
 
+Literate explanation with a [reference][ref].
+
+[ref]: /explanation
+
 ```rbel string
 First **bold** paragraph.
 ```
@@ -199,6 +203,10 @@ Bound copy.
 
 ```rbel string pending
 Not published as content.
+```
+
+```rbel type=prose
+Explanation inside a prose block.
 ```
 
 ```rbel code
@@ -226,7 +234,10 @@ Second [link](/writing).
         self.assertIn('<div data-rbel-reading-only><p>Second <a href="/writing">link</a>.</p>', html)
         self.assertLess(html.index('First <strong>'), html.index('Second <a '))
         self.assertEqual(html.count('data-rbel-reading-only'), 2)
-        self.assertEqual(html.count('data-rbel-literate-only hidden'), 6)
+        self.assertEqual(html.count('data-rbel-literate-only hidden'), 8)
+        self.assertIn('<div data-rbel-literate-only hidden><h1>Three views</h1>', html)
+        self.assertIn('<a href="/explanation">reference</a>', html)
+        self.assertIn('data-rbel-literate-only hidden><figcaption>Prose</figcaption>', html)
         self.assertNotIn('Not published as content.</p>', html)
         self.assertNotIn('Bound copy.</p>', html)
         source_route = next(r for r in site['routes'] if r.startswith('/_rbel/source/'))
