@@ -57,7 +57,7 @@ const tokens = grouped.flatMap(token => {
   } else {
     content = `<pre><code class="language-rbel" data-rbel-kind="${string ? 'string' : prose ? 'prose' : 'code'}">${escape(token.text)}\n</code></pre>`;
   }
-  const showCode = args.includes('show=reading') && !string && !example && !prose;
+  const showCode = args.includes('show=reading') && !string && !prose;
   const figure = `<figure class="rbel-block rbel-block-${label.toLowerCase()}"${((example && args.includes('runnable')) || showCode) && !isPending ? '' : ' data-rbel-literate-only hidden'}><figcaption>${label}${binding ? ` · ${escape(binding.slice(5))}` : ''}${pending}</figcaption>${content}</figure>`;
   const writingList = args.includes('id=site-writing-list') ? `<ul class="post-list">${writing.map(post => {
     const date = new Date(post.date);
