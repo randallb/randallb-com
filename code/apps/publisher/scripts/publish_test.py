@@ -106,9 +106,23 @@ class PublishTests(unittest.TestCase):
         build(self.source, self.output)
         site = json.loads((self.output / 'site-content.json').read_text())
         html = (self.output / 'assets' / site['routes']['/listing']['asset'].lstrip('/')).read_text()
-        self.assertRegex(html, r'<title>\s*Bel in WebAssembly source\s*· Randall Bennett</title>')
+        self.assertRegex(html, r'<title>\s*Bel in WebAssembly source\s*· Randall Bennett\s*</title>')
         self.assertIn('<h1>Source files</h1>', html)
         self.assertIn('href="/projects/bel-wasm/source/README.md"', html)
+        self.assertNotIn('bind=site/page-title', html)
+
+    @unittest.skipUnless(shutil.which('deno') and (Path(os.environ.get('RBEL_WASM', Path(__file__).resolve().parents[3] / 'projects/rbel-site/rbel.wasm')).is_file()), 'built RBel Wasm required')
+    def test_document_can_set_the_full_title_and_writing_navigation(self):
+        page = '# A page\n\n```rbel string bind=site/page-title id=site-title\nA custom title\n```\n\n```rbel string bind=site/title-suffix id=site-title-suffix\n\n```\n\n```rbel string bind=site/nav-writing id=site-nav\n aria-current="page"\n```\n\n```rbel string bind=site/footer-content id=site-footer\n<a href="/feed">RSS</a>\n```\n'
+        (self.source / 'writing.rbel.md').write_text(page)
+        self.manifest['routes']['/writing'] = {'file': 'writing.rbel.md', 'format': 'rbel', 'content_type': 'text/html'}
+        self.write_manifest()
+        build(self.source, self.output)
+        site = json.loads((self.output / 'site-content.json').read_text())
+        html = (self.output / 'assets' / site['routes']['/writing']['asset'].lstrip('/')).read_text()
+        self.assertRegex(html, r'<title>\s*A custom title\s*</title>')
+        self.assertRegex(html, r'<a href="/writing"\s+aria-current="page"\s*>Writing</a>')
+        self.assertIn('<a href="/feed">RSS</a>', html)
         self.assertNotIn('bind=site/page-title', html)
 
     def test_drive_edit_changes_build_and_revision_without_code_change(self):
