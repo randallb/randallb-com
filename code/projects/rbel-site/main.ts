@@ -56,11 +56,15 @@ const views = document.querySelector<HTMLElement>('.rbel-views');
 if (views) {
   const buttons = views.querySelectorAll<HTMLButtonElement>('[data-rbel-view]');
   const panels = document.querySelectorAll<HTMLElement>('[data-rbel-panel]');
+  const readingOnly = document.querySelectorAll<HTMLElement>('[data-rbel-reading-only]');
+  const literateOnly = document.querySelectorAll<HTMLElement>('[data-rbel-literate-only]');
   for (const button of buttons) button.addEventListener('click', () => {
     const selected = button.dataset.rbelView;
     if (selected === 'source') void loadSource();
     for (const other of buttons) other.setAttribute('aria-pressed', String(other === button));
-    for (const panel of panels) panel.hidden = panel.dataset.rbelPanel !== selected;
+    for (const panel of panels) panel.hidden = panel.dataset.rbelPanel !== (selected === 'source' ? 'source' : 'reading');
+    for (const block of readingOnly) block.hidden = selected !== 'reading';
+    for (const block of literateOnly) block.hidden = selected !== 'literate';
   });
   views.hidden = false;
 }
