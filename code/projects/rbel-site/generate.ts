@@ -1,0 +1,22 @@
+import { marked } from 'npm:marked@16.4.2';
+import { RbelRuntime } from './runtime.ts';
+const [wasmPath, pagePath, outputPath, sourceUrl] = Deno.args;
+if (!wasmPath || !pagePath || !outputPath || !sourceUrl) throw Error('Usage: generate.ts WASM PAGE OUTPUT SOURCE_URL');
+const wasm = await Deno.readFile(wasmPath), source = await Deno.readTextFile(pagePath);
+const escape = (s: string) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+const tokens = marked.lexer(source).flatMap(token => {
+  if (token.type !== 'code') return [token];
+  const args = token.lang?.split(/\s+/) ?? [];
+  if (args.includes('id=site-render')) return [];
+  if (args[0] !== 'rbel' || !args.includes('runnable')) return [token];
+  const expression = token.text.split(/^\s*(?:=>|~=>)\s*$/m)[0].trim();
+  if (!expression) throw Error('Runnable RBel block needs an expression');
+  return [{type:'html' as const, raw:token.raw, block:true, pre:false, text: `<section class="rbel-runner" data-source="${escape(sourceUrl)}"><label>RBel expression<textarea spellcheck="false">${escape(expression)}</textarea></label><div><button type="button" class="rbel-run">Run</button> <button type="button" class="rbel-stop" disabled>Stop</button></div><pre class="rbel-result" aria-live="polite">Ready.</pre></section>`}];
+});
+const markdown = marked.parser(tokens);
+const runtime = await RbelRuntime.create(wasm);
+const html = runtime.evaluateDocumentText('page.rbel.md', source, 'site/render', markdown);
+if (typeof html !== 'string' || !/^<!doctype html>/i.test(html) || !/<\/head\s*>/i.test(html) || !/<\/body\s*>/i.test(html)) throw Error('site/render must produce a complete HTML page');
+const withStyle = html.replace(/<\/head\s*>/i, '<link rel="stylesheet" href="/_rbel/style.css"></head>');
+const output = withStyle.replace(/<\/body\s*>/i, '<script type="module" src="/_rbel/main.js"></script></body>');
+await Deno.writeTextFile(outputPath, output);

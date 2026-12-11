@@ -11,6 +11,16 @@ GET/HEAD work, unknown paths return 404 and other methods return 405.
 
 Run the commands below from `code/apps/publisher/`.
 
+## RBel pages
+
+A route can map an RBel document as HTML, for example:
+
+```json
+"/try-rbel": {"file": "pages/try-rbel.rbel.md", "format": "rbel", "content_type": "text/html; charset=utf-8"}
+```
+
+The pinned RBel Wasm bridge is included with the [RBel page instructions](../../projects/rbel-site/README.md). The publisher generates HTML and shared browser assets during each build. Paths under `/_rbel/` are reserved; the RBel document source is published under a content-addressed path. Runnable examples are opt-in with `rbel example runnable` fences. Non-RBel routes continue to use the existing publishing workflow.
+
 ## Publish from Drive
 
 Use Python 3.9+, Deno 2 and Node/npm. With the Website folder synced locally:

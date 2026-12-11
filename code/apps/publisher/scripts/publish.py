@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import os
 import re
 from pathlib import Path
 import subprocess
@@ -14,6 +15,8 @@ ROOT = Path(__file__).resolve().parent.parent
 REPOSITORY_ROOT = ROOT.parents[2]
 MAX_SOURCE_BYTES = 100_000_000
 MAX_ASSET_BYTES = 25_000_000
+RBEL = REPOSITORY_ROOT / "code/projects/rbel-site"
+RBEL_SHA256 = "cfad0aeb462c2de6435a6eb3731ad8d0e038daa6868850575e0452a693ef741a"
 
 
 def build(source: Path, output: Path):
@@ -23,11 +26,34 @@ def build(source: Path, output: Path):
     hashes = {}
     total = 0
     files = {}
+    source_cache = {}
+    rbel_sources = {}
+    rbel_enabled = False
+
+    def rbel_page(name, source_bytes):
+        nonlocal rbel_enabled
+        rbel_enabled = True
+        wasm = Path(os.environ.get("RBEL_WASM", RBEL / "rbel.wasm"))
+        wasm_bytes = wasm.read_bytes()
+        if hashlib.sha256(wasm_bytes).hexdigest() != RBEL_SHA256:
+            raise ValueError("RBel Wasm does not match the pinned digest")
+        source_hash = hashlib.sha256(source_bytes).hexdigest()
+        source_url = f"/_rbel/source/{source_hash}.rbel.md"
+        rbel_sources[source_url] = source_bytes
+        with tempfile.TemporaryDirectory(prefix="rbel-page-") as temp:
+            page = Path(temp) / "page.rbel.md"
+            output_page = Path(temp) / "page.html"
+            page.write_bytes(source_bytes)
+            subprocess.run(["deno", "run", "--allow-read", "--allow-write", str(RBEL / "generate.ts"),
+                            str(wasm), str(page), str(output_page), source_url], cwd=RBEL, check=True)
+            return output_page.read_bytes()
 
     def read_file(name):
         nonlocal total
         if not isinstance(name, str) or not name or Path(name).is_absolute():
             raise ValueError("Expected a relative source file")
+        if name in source_cache:
+            return source_cache[name]
         path = (source / name).resolve(strict=True)
         if not path.is_relative_to(source) or not path.is_file():
             raise ValueError("Source file escapes the content folder")
@@ -38,6 +64,7 @@ def build(source: Path, output: Path):
         if len(data) > MAX_ASSET_BYTES:
             raise ValueError("Each static asset must be at most 25 MB")
         hashes[name] = hashlib.sha256(data).hexdigest()
+        source_cache[name] = data
         return data
 
     manifest = json.loads(read_file("site.json"))
@@ -74,12 +101,22 @@ def build(source: Path, output: Path):
             raise ValueError("Expected a file entry")
         name = row.get("file")
         content_type = row.get("content_type")
+        page_format = row.get("format")
+        if page_format not in (None, "rbel"):
+            raise ValueError("Unsupported page format")
         if not isinstance(content_type, str) or not content_type or any(
             ord(char) < 32 or ord(char) > 126 for char in content_type
         ):
             raise ValueError("Invalid content type")
-        if name not in files:
+        key = (name, page_format, content_type)
+        if key not in files:
             data = read_file(name)
+            if page_format == "rbel":
+                if not name.endswith(".rbel.md") or content_type.split(";")[0] != "text/html":
+                    raise ValueError("RBel pages require .rbel.md source and text/html content type")
+                data = rbel_page(name, data)
+                if len(data) > MAX_ASSET_BYTES:
+                    raise ValueError("Each static asset must be at most 25 MB")
             if analytics_tag is not None and content_type.split(";")[0] == "text/html":
                 html = data.decode("utf-8")
                 if "data-randallb-posthog" in html:
@@ -90,11 +127,11 @@ def build(source: Path, output: Path):
                               html, count=1, flags=re.I).encode("utf-8")
                 if len(data) > MAX_ASSET_BYTES:
                     raise ValueError("Each static asset must be at most 25 MB")
-            files[name] = data
+            files[key] = data
         noindex = row.get("noindex", manifest["noindex"])
         if type(noindex) is not bool:
             raise ValueError("Expected boolean noindex")
-        return {"asset": "/" + hashlib.sha256(files[name]).hexdigest() + ".bin",
+        return {"asset": "/" + hashlib.sha256(files[key]).hexdigest() + ".bin",
                 "content_type": content_type, "noindex": noindex}
 
     public = {}
@@ -108,6 +145,29 @@ def build(source: Path, output: Path):
             raise ValueError(f"Invalid URL path: {route!r}")
         public[route] = entry(row)
     not_found = entry(manifest["not_found"])
+    if rbel_enabled:
+        if any(route.startswith("/_rbel/") for route in public):
+            raise ValueError("The /_rbel/ paths are reserved for generated assets")
+        wasm_path = Path(os.environ.get("RBEL_WASM", RBEL / "rbel.wasm"))
+        assets = {"/_rbel/rbel.wasm": (wasm_path.read_bytes(), "application/wasm"),
+                  "/_rbel/style.css": ((RBEL / "style.css").read_bytes(), "text/css; charset=utf-8")}
+        with tempfile.TemporaryDirectory(prefix="rbel-js-") as temp:
+            for name in ("main", "worker"):
+                output_js = Path(temp) / (name + ".js")
+                subprocess.run(["deno", "bundle", "--platform", "browser", "-o", str(output_js),
+                                str(RBEL / (name + ".ts"))], cwd=RBEL, check=True)
+                assets[f"/_rbel/{name}.js"] = (output_js.read_bytes(), "text/javascript; charset=utf-8")
+        for url, data in rbel_sources.items():
+            assets[url] = (data, "text/plain; charset=utf-8")
+        for url, (data, typ) in assets.items():
+            if len(data) > MAX_ASSET_BYTES:
+                raise ValueError("Each static asset must be at most 25 MB")
+            files[(url, "generated", typ)] = data
+            hashes["generated:" + url] = hashlib.sha256(data).hexdigest()
+            public[url] = {"asset": "/" + hashlib.sha256(data).hexdigest() + ".bin", "content_type": typ, "noindex": True}
+        for key, data in files.items():
+            if key[1] == "rbel":
+                hashes["generated:page:" + key[0]] = hashlib.sha256(data).hexdigest()
     revision = hashlib.sha256(json.dumps(hashes, sort_keys=True).encode()).hexdigest()
     site = {"revision": revision, "noindex": manifest["noindex"],
             "routes": public, "not_found": not_found}

@@ -1,0 +1,58 @@
+#!/usr/bin/env python3
+"""Stage the mapped Drive snapshot plus a generated RBel page, then preview it."""
+import argparse
+import importlib.util
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+
+HERE = Path(__file__).resolve().parent
+PUBLISHER = HERE.parents[1] / 'apps/publisher'
+parser = argparse.ArgumentParser()
+parser.add_argument('--source', required=True, type=Path)
+parser.add_argument('--wasm', required=True, type=Path)
+parser.add_argument('--page', type=Path, default=HERE / 'example.rbel.md')
+parser.add_argument('--port', default='8000')
+args = parser.parse_args()
+source = args.source.resolve(strict=True)
+expected_wasm = 'cfad0aeb462c2de6435a6eb3731ad8d0e038daa6868850575e0452a693ef741a'
+actual_wasm = hashlib.sha256(args.wasm.read_bytes()).hexdigest()
+if actual_wasm != expected_wasm:
+    raise ValueError(f'Unexpected Wasm digest: {actual_wasm}; use the pinned artifact')
+manifest = json.loads((source / 'site.json').read_text())
+# Avoid sending preview visits to the production analytics account.
+manifest.pop('posthog', None)
+with tempfile.TemporaryDirectory(prefix='rbel-site-preview-') as temp:
+    root = Path(temp)
+    stage = root / 'source'
+    stage.mkdir()
+    for row in [*manifest['routes'].values(), manifest['not_found']]:
+        name = row['file']
+        path = (source / name).resolve(strict=True)
+        if not path.is_relative_to(source) or not path.is_file() or Path(name).is_absolute():
+            raise ValueError(f'Invalid mapped source: {name}')
+        dest = stage / name
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(path, dest)
+    if '/try-rbel' in manifest['routes'] or any(x.startswith('/_rbel/') for x in manifest['routes']):
+        raise ValueError('Preview routes already exist')
+    page_name = 'pages/try-rbel.rbel.md'
+    page = stage / page_name
+    if page.exists():
+        raise ValueError('Preview page source already exists')
+    page.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(args.page, page)
+    manifest['routes']['/try-rbel'] = {'file': page_name, 'format': 'rbel', 'content_type': 'text/html; charset=utf-8', 'noindex': True}
+    os.environ['RBEL_WASM'] = str(args.wasm.resolve())
+    (stage / 'site.json').write_text(json.dumps(manifest))
+    spec = importlib.util.spec_from_file_location('publisher', PUBLISHER / 'scripts/publish.py')
+    publisher = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(publisher)
+    output = root / 'build'
+    publisher.build(stage, output)
+    print(f'Preview: http://127.0.0.1:{args.port}/try-rbel', flush=True)
+    subprocess.run(['deno', 'run', '--allow-read', '--allow-net=127.0.0.1', str(HERE / 'preview.ts'), str(output), args.port], check=True, cwd=HERE)
