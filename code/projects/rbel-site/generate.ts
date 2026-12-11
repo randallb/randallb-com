@@ -15,7 +15,7 @@ const tokens = documentTokens.flatMap(token => {
   if (token.type !== 'code') return [token];
   const args: string[] = typeof token.lang === 'string' ? token.lang.split(/\s+/) : [];
   if (args[0] !== 'rbel') return [token];
-  if (args.includes('id=site-render') || args.includes('id=site-head') || args.includes('id=site-nav') || args.includes('id=site-title')) return [];
+  if (args.includes('id=site-render') || args.includes('id=site-head') || args.includes('id=site-nav') || args.includes('id=site-title') || args.includes('id=site-title-suffix') || args.includes('id=site-footer')) return [];
   const string = args.some(a => a === 'string' || a === 'type=string');
   const example = args.some(a => a === 'example' || a.startsWith('example=') || a === 'type=example');
   const prose = args.includes('type=prose');
@@ -37,7 +37,7 @@ const runtime = await RbelRuntime.create(wasm);
 const heading = documentTokens.find(token => token.type === 'heading' && token.depth === 1);
 const title = escape((heading && heading.type === 'heading' ? heading.text : 'RBel').replace(/[\r\n]+/g, ' ')).replaceAll('`', '&#96;');
 const fence = '`'.repeat(3);
-const metadata = `${fence}rbel string bind=site/page-title\n${title}\n${fence}\n\n${fence}rbel string bind=site/page-head\n\n${fence}\n\n${fence}rbel string bind=site/nav-project\n\n${fence}\n`;
+const metadata = `${fence}rbel string bind=site/page-title\n${title}\n${fence}\n\n${fence}rbel string bind=site/title-suffix\n · Randall Bennett\n${fence}\n\n${fence}rbel string bind=site/page-head\n\n${fence}\n\n${fence}rbel string bind=site/nav-project\n\n${fence}\n\n${fence}rbel string bind=site/nav-writing\n\n${fence}\n\n${fence}rbel string bind=site/footer-content\n<span>Randall Bennett</span><span><a href="/projects">Projects</a> · <a href="/projects.json">Project data</a></span>\n${fence}\n`;
 const layout = await Deno.readTextFile(new URL('./layout.rbel.md', import.meta.url));
 // The shared layout inserts its argument exactly once. Keep large articles in
 // the host: transferring them through the Wasm text bridge is very slow.

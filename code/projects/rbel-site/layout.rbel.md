@@ -7,11 +7,15 @@ The shared site layout surrounds each RBel page with the same identity and navig
 ```
 
 ```rbel string bind=site/header
- · Randall Bennett</title>
+</title>
 ```
 
 ```rbel string bind=site/body-start
-<link rel="stylesheet" href="/_rbel/layout.css"><link rel="stylesheet" href="/assets/theme.css"></head><body><a class="site-skip" href="#main">Skip to content</a><div class="site-wrap"><header class="site-header"><div class="site-identity"><a class="site-brand" href="/">randallb.com</a><span class="site-author">Randall Bennett</span></div><nav class="site-nav" aria-label="Main navigation"><a href="/writing">Writing</a><a href="/projects"
+<link rel="stylesheet" href="/_rbel/layout.css"><link rel="stylesheet" href="/assets/theme.css"></head><body><a class="site-skip" href="#main">Skip to content</a><div class="site-wrap"><header class="site-header"><div class="site-identity"><a class="site-brand" href="/">randallb.com</a><span class="site-author">Randall Bennett</span></div><nav class="site-nav" aria-label="Main navigation"><a href="/writing"
+```
+
+```rbel string bind=site/nav-middle
+>Writing</a><a href="/projects"
 ```
 
 ```rbel string bind=site/body-rest
@@ -19,10 +23,14 @@ The shared site layout surrounds each RBel page with the same identity and navig
 ```
 
 ```rbel string bind=site/footer
-</main><footer class="site-footer"><span>Randall Bennett</span><span><a href="/projects">Projects</a> · <a href="/projects.json">Project data</a></span></footer></div></body></html>
+</main><footer class="site-footer">
+```
+
+```rbel string bind=site/footer-end
+</footer></div></body></html>
 ```
 
 ```rbel code
 (def site/layout (content)
-  (apply append (list site/head site/page-title site/header site/page-head site/body-start site/nav-project site/body-rest content site/footer)))
+  (apply append (list site/head site/page-title site/title-suffix site/header site/page-head site/body-start site/nav-writing site/nav-middle site/nav-project site/body-rest content site/footer site/footer-content site/footer-end)))
 ```
