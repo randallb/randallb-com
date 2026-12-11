@@ -9,9 +9,9 @@ scope.onmessage = async event => {
         fetch(event.data.sourceUrl).then(r => { if (!r.ok) throw Error('Unable to load page source'); return r.text(); }),
       ]);
       const session = await RbelRuntime.create(wasm);
-      session.startSession('page.rbel.md', source);
+      session.documentReplInit(source);
       runtime = session;
     }
-    scope.postMessage({result: runtime.evaluateSession(event.data.expression)});
+    scope.postMessage(runtime.documentReplSubmit(event.data.expression));
   } catch (error) { scope.postMessage({error: error instanceof Error ? error.message : String(error)}); }
 };

@@ -24,7 +24,7 @@ let commentary: typeof documentTokens = Object.assign([], {links: documentTokens
 function flushCommentary() {
   if (!commentary.length) return;
   const html = marked.parser(commentary);
-  if (html.trim()) grouped.push({type:'html', raw:commentary.map(t => t.raw).join(''), block:true, pre:false, text:`<div class="rbel-prose-block" data-rbel-literate-only hidden><div class="rbel-block-label">Prose</div>${html}</div>`});
+  if (html.trim()) grouped.push({type:'html', raw:commentary.map(t => t.raw).join(''), block:true, pre:false, text:`<details class="rbel-prose-block rbel-block-disclosure" data-rbel-literate-only hidden open><summary>Prose</summary><div>${html}</div></details>`});
   commentary = Object.assign([], {links: documentTokens.links});
 }
 for (const token of documentTokens) {
@@ -49,27 +49,31 @@ const tokens = grouped.flatMap(token => {
   const pending = args.includes('pending') ? ' · Pending' : '';
   let content: string;
   if (args.includes('runnable') && !isPending && example) {
-    const expression = token.text.split(/^\s*(?:=>|~=>)\s*$/m)[0].trim();
+    const [rawExpression, marker, ...expectedParts] = token.text.split(/^[ \t]*(~?=>)[ \t]*$/m);
+    const expression = rawExpression.trim();
+    const expected = expectedParts.join('\n').trim();
     if (!expression) throw Error('Runnable RBel block needs an expression');
-    content = `<section class="rbel-runner" data-source="${escape(sourceUrl)}"><label>RBel expression<textarea spellcheck="false">${escape(expression)}</textarea></label><div><button type="button" class="rbel-run">Run</button> <button type="button" class="rbel-stop" disabled>Stop</button></div><pre class="rbel-result" aria-live="polite">Ready.</pre></section>`;
+    content = `<section class="rbel-runner" data-source="${escape(sourceUrl)}" aria-label="Runnable example"><div class="rbel-example-history" aria-live="polite"><pre class="rbel-example-command">${escape(expression)}</pre><pre class="rbel-result">${expected ? escape(`${marker} ${expected}`) : ''}</pre></div><div class="rbel-runner-entry"><span class="rbel-example-prompt" aria-hidden="true">rbel example&gt;</span><textarea aria-label="Example REPL input" rows="1" spellcheck="false"></textarea><button type="button" class="rbel-run" aria-label="Run example" title="Run example">↵</button><button type="button" class="rbel-stop" hidden disabled>Stop</button></div><p class="rbel-runner-hint">Enter to run · Shift+Enter for a new line</p></section>`;
   } else if ((string && !bound) || prose) {
     content = `<div class="rbel-block-content">${marked.parse(token.text, {async:false})}</div>`;
   } else {
     content = `<pre><code class="language-rbel" data-rbel-kind="${string ? 'string' : prose ? 'prose' : 'code'}">${escape(token.text)}\n</code></pre>`;
   }
   const showCode = args.includes('show=reading') && !string && !prose;
-  const figure = `<figure class="rbel-block rbel-block-${label.toLowerCase()}"${((example && args.includes('runnable')) || showCode) && !isPending ? '' : ' data-rbel-literate-only hidden'}><figcaption>${label}${binding ? ` · ${escape(binding.slice(5))}` : ''}${pending}</figcaption>${content}</figure>`;
+  const blockLabel = `${label}${binding ? ` · ${escape(binding.slice(5))}` : ''}${pending}`;
+  const blockBody = `<details class="rbel-block-disclosure" open><summary>${blockLabel}</summary>${content}</details>`;
+  const figure = `<figure class="rbel-block rbel-block-${label.toLowerCase()}"${((example && args.includes('runnable')) || showCode) && !isPending ? '' : ' data-rbel-literate-only hidden'}>${blockBody}</figure>`;
   const writingList = args.includes('id=site-writing-list') ? `<ul class="post-list">${writing.map(post => {
     const date = new Date(post.date);
     const displayDate = new Intl.DateTimeFormat('en-US', {timeZone:'UTC', month:'long', day:'numeric', year:'numeric'}).format(date);
     return `<li><p class="article-meta"><time datetime="${escape(post.date.slice(0,10))}">${escape(displayDate)}</time></p><h2><a href="${escape(post.path)}">${escape(post.title)}</a></h2><p>${escape(post.description)}</p></li>`;
   }).join('')}</ul>` : '';
   if (args.includes('id=site-writing-list') && collectionMode !== 'writing') throw Error('Writing collection is not enabled');
-  const visibleString = pageString ? `<div class="rbel-rendered-string"><div class="rbel-block-label" data-rbel-literate-only hidden>String</div>${marked.parse(token.text, {async:false})}</div>` : figure;
+  const visibleString = pageString ? `<details class="rbel-rendered-string rbel-block-disclosure" data-rbel-reading-content open><summary>String</summary><div>${marked.parse(token.text, {async:false})}</div></details>` : figure;
   return [{type:'html' as const, raw:token.raw, block:true, pre:false, text:visibleString + writingList}];
 });
 const rendered = marked.parser(tokens);
-const content = `<nav class="rbel-views" aria-label="Document tools" hidden><button type="button" class="rbel-tools-toggle" aria-expanded="false" aria-controls="rbel-tools-menu">Page tools</button><div class="rbel-tools-menu" id="rbel-tools-menu" hidden><div class="rbel-menu-label">View</div><button type="button" data-rbel-view="reading" aria-pressed="true">Reading</button><button type="button" data-rbel-view="literate" aria-pressed="false">Literate</button><button type="button" data-rbel-view="source" aria-pressed="false">Source</button><button type="button" data-rbel-open-repl aria-controls="rbel-repl" aria-expanded="false">REPL</button></div></nav><noscript><p><a href="${escape(sourceUrl)}">View raw source</a></p></noscript><div data-rbel-panel="reading" data-rbel-mode="reading">${rendered}</div><section data-rbel-panel="source" hidden aria-label="Complete RBel source"><div class="rbel-source-heading"><span>Complete RBel source</span><a href="${escape(sourceUrl)}">Open raw source</a></div><pre class="rbel-source"><code class="rbel-source-code" data-source="${escape(sourceUrl)}">Loading source…</code></pre></section><aside class="rbel-repl" id="rbel-repl" aria-label="Page REPL" data-source="${escape(sourceUrl)}" hidden><header class="rbel-repl-heading"><h2>Page REPL</h2><button type="button" data-repl-close aria-label="Close REPL">Close</button></header><p>Evaluate RBel with this page’s definitions.</p><ol class="rbel-repl-history" aria-live="polite" aria-label="REPL history"></ol><form class="rbel-repl-form"><label for="rbel-repl-input">Expression</label><textarea id="rbel-repl-input" spellcheck="false" required></textarea><div class="rbel-repl-actions"><button type="submit" data-repl-run>Run</button><button type="button" data-repl-stop disabled>Stop</button><button type="button" data-repl-reset>Reset session</button></div><p class="rbel-repl-status" role="status">Ready.</p></form></aside>`;
+const content = `<nav class="rbel-views" aria-label="Document tools" hidden><button type="button" class="rbel-tools-toggle" aria-expanded="false" aria-controls="rbel-tools-menu">Page tools</button><div class="rbel-tools-menu" id="rbel-tools-menu" hidden><div class="rbel-menu-label">View</div><button type="button" data-rbel-view="reading" aria-pressed="true">Reading</button><button type="button" data-rbel-view="literate" aria-pressed="false">Literate</button><button type="button" data-rbel-view="source" aria-pressed="false">Source</button><button type="button" data-rbel-open-repl aria-controls="rbel-repl" aria-expanded="false">REPL</button></div></nav><noscript><p><a href="${escape(sourceUrl)}">View raw source</a></p></noscript><div data-rbel-panel="reading" data-rbel-mode="reading">${rendered}</div><section data-rbel-panel="source" hidden aria-label="Complete RBel source"><div class="rbel-source-heading"><span>Complete RBel source</span><a href="${escape(sourceUrl)}">Open raw source</a></div><pre class="rbel-source"><code class="rbel-source-code" data-source="${escape(sourceUrl)}">Loading source…</code></pre></section><aside class="rbel-repl" id="rbel-repl" aria-label="Page REPL" data-source="${escape(sourceUrl)}" hidden><header class="rbel-repl-heading"><h2>Page REPL</h2><div class="rbel-repl-controls"><button type="button" data-repl-stop hidden disabled>Stop</button><button type="button" data-repl-reset>Reset</button><button type="button" data-repl-close aria-label="Close REPL">Close</button></div></header><ol class="rbel-repl-history" aria-live="polite" aria-label="REPL history"></ol><form class="rbel-repl-form"><div class="rbel-repl-entry"><span class="rbel-repl-prompt" aria-hidden="true">rbel example&gt;</span><textarea id="rbel-repl-input" aria-label="REPL input" rows="1" spellcheck="false"></textarea><button type="submit" data-repl-run aria-label="Submit expression" title="Submit">↵</button></div><p class="rbel-repl-hint">Enter to submit · Shift+Enter for a new line</p><p class="rbel-repl-status" role="status"></p></form></aside>`;
 const runtime = await RbelRuntime.create(wasm);
 const readingHeadings = documentTokens.flatMap(token => {
   if (token.type !== 'code') return [];
