@@ -28,7 +28,7 @@ The publisher adds shared `/_rbel/` routes and a source route for each distinct 
 
 RBel pages open in Reading view. Active, unbound `rbel string` or `rbel type=string` blocks render as Markdown at their position in the page. Markdown outside RBel blocks is commentary for Literate view. Bound strings, prose blocks, ordinary code, and other Markdown code blocks also appear there; pending blocks do not render as reading content. Editable runnable examples remain visible. Literate renders prose and unbound strings as Markdown in labeled, outlined blocks. Bound strings remain literal text with their binding names; code and examples appear in document order. Source fetches the complete original document, preserves it for selection and copying, and links to the raw source. Highlighting gives clear literal values and quoted data a data color, highlights a small set of unambiguous top-level code forms, and leaves uncertain names neutral. It is intentionally conservative rather than a complete semantic analysis.
 
-Add `show=reading` to an RBel code block to show that block in Reading as well as Literate. This is a site presentation directive; it does not change evaluation. A `pending` block remains hidden from Reading even if it has this directive.
+Add `show=reading` to an RBel code or example block to show that block in Reading as well as Literate. Ordinary examples show their expression and expected result; `runnable` examples remain interactive. This is a site presentation directive; it does not change evaluation. A `pending` block remains hidden from Reading even if it has this directive.
 
 ````markdown
 ```rbel code show=reading

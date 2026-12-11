@@ -261,6 +261,24 @@ Second [link](/writing).
 (def inactive-definition () 2)
 ```
 
+```rbel example show=reading
+(square 5)
+=>
+25
+```
+
+```rbel example
+(square 6)
+=>
+36
+```
+
+```rbel example show=reading pending
+(square 8)
+=>
+64
+```
+
 ```rbel example runnable
 (square 7)
 =>
@@ -277,6 +295,10 @@ Second [link](/writing).
         self.assertIn('<figure class="rbel-block rbel-block-code"><figcaption>Code</figcaption><pre><code class="language-rbel" data-rbel-kind="code">(def square', html)
         self.assertIn('data-rbel-literate-only hidden><figcaption>Code</figcaption><pre><code class="language-rbel" data-rbel-kind="code">(def private-definition', html)
         self.assertIn('data-rbel-literate-only hidden><figcaption>Code · Pending</figcaption><pre><code class="language-rbel" data-rbel-kind="code">(def inactive-definition', html)
+        self.assertIn('<figure class="rbel-block rbel-block-example"><figcaption>Example</figcaption><pre><code class="language-rbel" data-rbel-kind="code">(square 5)', html)
+        self.assertIn('(square 5)\n=&gt;\n25', html)
+        self.assertIn('data-rbel-literate-only hidden><figcaption>Example</figcaption><pre><code class="language-rbel" data-rbel-kind="code">(square 6)', html)
+        self.assertIn('data-rbel-literate-only hidden><figcaption>Example · Pending</figcaption><pre><code class="language-rbel" data-rbel-kind="code">(square 8)', html)
         self.assertIn('class="rbel-runner"', html)
         source_route = next(r for r in site['routes'] if r.startswith('/_rbel/source/'))
         self.assertEqual((self.output / 'assets' / site['routes'][source_route]['asset'].lstrip('/')).read_text(), page)
