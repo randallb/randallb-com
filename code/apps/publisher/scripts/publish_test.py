@@ -97,6 +97,20 @@ class PublishTests(unittest.TestCase):
         self.assertNotIn('RBEL_CONTENT_', html)
         self.assertNotIn('<p>The score includes', html)
 
+    @unittest.skipUnless(shutil.which('deno') and (Path(os.environ.get('RBEL_WASM', Path(__file__).resolve().parents[3] / 'projects/rbel-site/rbel.wasm')).is_file()), 'built RBel Wasm required')
+    def test_source_listing_can_use_a_distinct_browser_title(self):
+        sample = Path(__file__).resolve().parents[3] / 'projects/rbel-site/fixtures/bel-wasm-source.rbel.md'
+        (self.source / 'listing.rbel.md').write_text(sample.read_text())
+        self.manifest['routes']['/listing'] = {'file': 'listing.rbel.md', 'format': 'rbel', 'content_type': 'text/html'}
+        self.write_manifest()
+        build(self.source, self.output)
+        site = json.loads((self.output / 'site-content.json').read_text())
+        html = (self.output / 'assets' / site['routes']['/listing']['asset'].lstrip('/')).read_text()
+        self.assertRegex(html, r'<title>\s*Bel in WebAssembly source\s*· Randall Bennett</title>')
+        self.assertIn('<h1>Source files</h1>', html)
+        self.assertIn('href="/projects/bel-wasm/source/README.md"', html)
+        self.assertNotIn('bind=site/page-title', html)
+
     def test_drive_edit_changes_build_and_revision_without_code_change(self):
         first = build(self.source, self.output)
         (self.source / 'page.html').write_text('second')
