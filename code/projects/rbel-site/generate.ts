@@ -15,7 +15,7 @@ const tokens = documentTokens.flatMap(token => {
   if (token.type !== 'code') return [token];
   const args: string[] = typeof token.lang === 'string' ? token.lang.split(/\s+/) : [];
   if (args[0] !== 'rbel') return [token];
-  if (args.includes('id=site-render') || args.includes('id=site-head') || args.includes('id=site-nav')) return [];
+  if (args.includes('id=site-render') || args.includes('id=site-head') || args.includes('id=site-nav') || args.includes('id=site-title')) return [];
   const string = args.some(a => a === 'string' || a === 'type=string');
   const example = args.some(a => a === 'example' || a.startsWith('example=') || a === 'type=example');
   const prose = args.includes('type=prose');

@@ -25,6 +25,7 @@ a { color:var(--blue); text-underline-offset:4px; } a:hover { text-decoration-th
 .site-main .closing { border-top:1px solid var(--line); padding-top:32px; margin-top:40px; }
 .site-main .note { font-size:15px; color:var(--muted); }
 .site-main .workflow { padding-left:24px; } .site-main .workflow li { margin-bottom:18px; }
+.site-main ul.files { padding-left:22px; } .site-main .files li { margin-bottom:10px; } .site-main .files a { overflow-wrap:anywhere; }
 .shell-command { position:relative; } .shell-command pre { padding-inline-end:5rem; }
 .shell-command button { position:absolute; inset:.5rem .5rem auto auto; padding:.25rem .6rem; font:inherit; font-size:.875rem; color:var(--ink); background:var(--background); border:1px solid var(--line); border-radius:.25rem; cursor:pointer; }
 .shell-command button:focus-visible { outline:2px solid var(--blue); outline-offset:2px; }
