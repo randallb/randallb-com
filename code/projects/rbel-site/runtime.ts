@@ -32,22 +32,26 @@ export class RbelRuntime {
   }
 
   evaluateDocument(name: string, source: string, expression: string): unknown {
-    return this.invoke(name, source, expression);
+    return this.invoke([[name, source]], expression);
   }
 
   evaluateDocumentText(name: string, source: string, receiver: string, text: string): unknown {
-    return this.invoke(name, source, receiver, text);
+    return this.invoke([[name, source]], receiver, text);
   }
 
-  private invoke(name: string, source: string, expression: string, text?: string): unknown {
+  evaluateDocumentsText(documents: [string, string][], receiver: string, text: string): unknown {
+    return this.invoke(documents, receiver, text);
+  }
+
+  private invoke(documents: [string, string][], expression: string, text?: string): unknown {
     const encoder = new TextEncoder();
     const field = (text: string) => {
       const bytes = encoder.encode(text), value = new Uint8Array(4 + bytes.length);
       new DataView(value.buffer).setUint32(0, bytes.length, true); value.set(bytes, 4); return value;
     };
-    const fields = [field(name), field(source), field(expression), ...(text === undefined ? [] : [encoder.encode(text)])];
+    const fields = [...documents.flatMap(([name, source]) => [field(name), field(source)]), field(expression), ...(text === undefined ? [] : [encoder.encode(text)])];
     const size = 4 + fields.reduce((sum, item) => sum + item.length, 0);
-    const data = new Uint8Array(size); new DataView(data.buffer).setUint32(0, 1, true);
+    const data = new Uint8Array(size); new DataView(data.buffer).setUint32(0, documents.length, true);
     let offset = 4; for (const field of fields) { data.set(field, offset); offset += field.length; }
     const e = this.instance.exports as unknown as {
       memory: WebAssembly.Memory; rbel_alloc(n: number): number; rbel_free(p: number, n: number): void;

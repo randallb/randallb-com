@@ -19,7 +19,7 @@ A route can map an RBel document as HTML, for example:
 "/try-rbel": {"file": "pages/try-rbel.rbel.md", "format": "rbel", "content_type": "text/html; charset=utf-8"}
 ```
 
-The pinned RBel Wasm bridge is included with the [RBel page instructions](../../projects/rbel-site/README.md). The publisher generates HTML and shared browser assets during each build. Paths under `/_rbel/` are reserved; the RBel document source is published under a content-addressed path. Runnable examples are opt-in with `rbel example runnable` fences. Non-RBel routes continue to use the existing publishing workflow.
+The pinned RBel Wasm bridge is included with the [RBel page instructions](../../projects/rbel-site/README.md). New RBel pages use a shared literate RBel layout and the site theme; documents with an existing `site/render` keep their custom layout. The publisher generates HTML and shared browser assets during each build. Paths under `/_rbel/` are reserved; the RBel document source is published under a content-addressed path. Runnable examples are opt-in with `rbel example runnable` fences. Non-RBel routes continue to use the existing publishing workflow.
 
 ## Publish from Drive
 

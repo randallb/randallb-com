@@ -15,3 +15,12 @@ Deno.test('document receiver preserves raw multiline UTF-8 text', async () => {
   const text = 'one\ntwo "quoted" café 🚀\\';
   if (runtime.evaluateDocumentText('test.rbel.md', source, 'identity-text', text) !== text) throw Error('text changed');
 });
+
+Deno.test('loads multiple literate documents into the same rendering environment', async () => {
+  const runtime = await RbelRuntime.create(wasm);
+  const docs: [string,string][] = [
+    ['page.rbel.md', '```rbel code\n(def greeting () "hello")\n```\n'],
+    ['layout.rbel.md', '```rbel code\n(def surround (value) (append (greeting) value))\n```\n'],
+  ];
+  if (runtime.evaluateDocumentsText(docs, 'surround', ' world') !== 'hello world') throw Error('documents did not share definitions');
+});
