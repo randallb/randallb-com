@@ -2,6 +2,7 @@
 import json
 import os
 import shutil
+import subprocess
 from pathlib import Path
 import tempfile
 import unittest
@@ -124,6 +125,37 @@ class PublishTests(unittest.TestCase):
         self.assertRegex(html, r'<a href="/writing"\s+aria-current="page"\s*>Writing</a>')
         self.assertIn('<a href="/feed">RSS</a>', html)
         self.assertNotIn('bind=site/page-title', html)
+
+    @unittest.skipUnless(shutil.which('deno') and (Path(os.environ.get('RBEL_WASM', Path(__file__).resolve().parents[3] / 'projects/rbel-site/rbel.wasm')).is_file()), 'built RBel Wasm required')
+    def test_page_record_renders_escaped_metadata_and_rejects_invalid_path(self):
+        page = '''# Writing
+
+```rbel code id=site-record
+(set site/page '((title "Writing & more")
+                 (description "Writing <with> care & thought. ```")
+                 (path "/writing")
+                 (feed "writing")))
+```
+'''
+        source = self.source / 'writing.rbel.md'
+        source.write_text(page)
+        (self.source / 'without-feed.rbel.md').write_text(page.replace('                 (feed "writing")', ''))
+        self.manifest['routes']['/writing'] = {'file': source.name, 'format': 'rbel', 'content_type': 'text/html'}
+        self.manifest['routes']['/without-feed'] = {'file': 'without-feed.rbel.md', 'format': 'rbel', 'content_type': 'text/html'}
+        self.write_manifest()
+        build(self.source, self.output)
+        site = json.loads((self.output / 'site-content.json').read_text())
+        html = (self.output / 'assets' / site['routes']['/writing']['asset'].lstrip('/')).read_text()
+        self.assertRegex(html, r'<title>\s*Writing &amp; more\s*· Randall Bennett\s*</title>')
+        self.assertIn('content="Writing &lt;with&gt; care &amp; thought. &#96;&#96;&#96;"', html)
+        self.assertIn('rel="canonical" href="https://randallb.com/writing"', html)
+        self.assertIn('rel="alternate" href="/feed"', html)
+        self.assertNotIn('id=site-record', html)
+        plain = (self.output / 'assets' / site['routes']['/without-feed']['asset'].lstrip('/')).read_text()
+        self.assertNotIn('rel="alternate"', plain)
+        source.write_text(page.replace('/writing', '//example.com'))
+        with self.assertRaises(subprocess.CalledProcessError):
+            build(self.source, self.output)
 
     def test_drive_edit_changes_build_and_revision_without_code_change(self):
         first = build(self.source, self.output)

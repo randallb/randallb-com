@@ -4,6 +4,20 @@ The publisher accepts a mapped `.rbel.md` source with `"format": "rbel"` and `"c
 
 For page-specific head metadata, add a `rbel string bind=site/page-head id=site-head` fence. To use a browser title different from the heading, bind `site/page-title` in a string fence marked `id=site-title`. The default title suffix is ` · Randall Bennett`; override `site/title-suffix` with an `id=site-title-suffix` string when a page needs a different one. A project or writing page can set `site/nav-project` or `site/nav-writing`, respectively, in a string fence marked `id=site-nav` to ` aria-current="page"`. Override `site/footer-content` in an `id=site-footer` string for pages with different footer links. These layout blocks appear in source view, not reading view. See `fixtures/project.rbel.md` for an example.
 
+For ordinary pages, use a record instead of writing HTML for the head:
+
+````markdown
+```rbel code id=site-record
+(set site/page
+  '((title "Writing")
+    (description "Writing by Randall Bennett.")
+    (path "/writing")
+    (feed "writing")))
+```
+````
+
+This is an RBel record: a list of `(key value)` entries. Title, description, and a site-relative canonical path are required; omit `feed` unless the page advertises the writing RSS feed. The publisher escapes the values and supplies the site origin and feed details. The record appears in source view, not reading view. A record cannot be combined with `id=site-head` or `id=site-title`; retain those existing blocks for pages needing custom metadata. The title suffix and navigation/footer overrides continue to work separately.
+
 A fence marked `rbel example runnable` creates an editable example. The expression before an optional `=>` or `~=>` is its starting input. Each example runs in a worker with the definitions from its own page. Stop and a 15-second timeout terminate it. Ordinary RBel code fences are highlighted. The highlighter is lexical, and the current runtime supports self-contained examples with no RBel filesystem or network capability.
 
 The publisher adds shared `/_rbel/` routes and a source route for each distinct page. These routes are reserved, and page sources become publicly readable when the site is published. The WASI bridge is experimental and 7.7 MiB; initialization and download cost have not been optimized. Author-provided Markdown and generated HTML are trusted, not sanitized. Relative `load` dependencies are not supported by this self-contained document host.

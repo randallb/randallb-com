@@ -4,7 +4,12 @@ const [wasmPath, pagePath, outputPath, sourceUrl] = Deno.args;
 if (!wasmPath || !pagePath || !outputPath || !sourceUrl) throw Error('Usage: generate.ts WASM PAGE OUTPUT SOURCE_URL');
 const wasm = await Deno.readFile(wasmPath), source = await Deno.readTextFile(pagePath);
 const escape = (s: string) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+// Metadata is embedded in an RBel Markdown fence before the layout is run.
+const escapeMetadata = (s: string) => escape(s).replaceAll('`', '&#96;');
 const documentTokens = marked.lexer(source);
+const recordTokens = documentTokens.filter(token => token.type === 'code' && (token.lang ?? '').split(/\s+/).includes('id=site-record'));
+if (recordTokens.length > 1) throw Error('Only one site/page record is allowed');
+if (recordTokens.length && documentTokens.some(token => token.type === 'code' && /(?:^|\s)id=site-(?:head|title)(?:\s|$)/.test(token.lang ?? ''))) throw Error('A site/page record cannot be combined with a custom head or title');
 const legacyLayout = documentTokens.some(token => {
   if (token.type !== 'code') return false;
   const args = typeof token.lang === 'string' ? token.lang.split(/\s+/) : [];
@@ -15,7 +20,7 @@ const tokens = documentTokens.flatMap(token => {
   if (token.type !== 'code') return [token];
   const args: string[] = typeof token.lang === 'string' ? token.lang.split(/\s+/) : [];
   if (args[0] !== 'rbel') return [token];
-  if (args.includes('id=site-render') || args.includes('id=site-head') || args.includes('id=site-nav') || args.includes('id=site-title') || args.includes('id=site-title-suffix') || args.includes('id=site-footer')) return [];
+  if (args.includes('id=site-render') || args.includes('id=site-record') || args.includes('id=site-head') || args.includes('id=site-nav') || args.includes('id=site-title') || args.includes('id=site-title-suffix') || args.includes('id=site-footer')) return [];
   const string = args.some(a => a === 'string' || a === 'type=string');
   const example = args.some(a => a === 'example' || a.startsWith('example=') || a === 'type=example');
   const prose = args.includes('type=prose');
@@ -35,9 +40,27 @@ const rendered = marked.parser(tokens);
 const content = `<nav class="rbel-views" aria-label="Document view" hidden><button type="button" data-rbel-view="reading" aria-pressed="true">Reading</button><button type="button" data-rbel-view="source" aria-pressed="false">Source</button></nav><noscript><p><a href="${escape(sourceUrl)}">View raw source</a></p></noscript><div data-rbel-panel="reading">${rendered}</div><section data-rbel-panel="source" hidden aria-label="Complete RBel source"><div class="rbel-source-heading"><span>Complete RBel source</span><a href="${escape(sourceUrl)}">Open raw source</a></div><pre class="rbel-source"><code class="rbel-source-code" data-source="${escape(sourceUrl)}">Loading source…</code></pre></section>`;
 const runtime = await RbelRuntime.create(wasm);
 const heading = documentTokens.find(token => token.type === 'heading' && token.depth === 1);
-const title = escape((heading && heading.type === 'heading' ? heading.text : 'RBel').replace(/[\r\n]+/g, ' ')).replaceAll('`', '&#96;');
+let title = escapeMetadata((heading && heading.type === 'heading' ? heading.text : 'RBel').replace(/[\r\n]+/g, ' '));
+let pageHead = '';
+if (recordTokens.length) {
+  if (legacyLayout) throw Error('A site/page record requires the shared layout');
+  const record = recordTokens[0];
+  if (record.type !== 'code' || !(record.lang ?? '').split(/\s+/).includes('code') || !(record.lang ?? '').split(/\s+/).includes('rbel')) throw Error('The site/page record must be an RBel code block');
+  const reader = '```rbel code\n(def site/record-value (key) (let entry (get key site/page) (if entry (cadr entry) "")))\n(def site/record-text (separator) (apply append (list (site/record-value \'title) separator (site/record-value \'description) separator (site/record-value \'path) separator (site/record-value \'feed))))\n```';
+  const separator = `SITE_RECORD_${crypto.randomUUID()}_`;
+  const value = runtime.evaluateDocumentsText([['record.rbel.md', record.raw], ['reader.rbel.md', reader]], 'site/record-text', separator);
+  if (typeof value !== 'string') throw Error('Page record fields must be text');
+  const parts = value.split(separator);
+  if (parts.length !== 4) throw Error('Invalid page record');
+  const [recordTitle, description, path, feed] = parts;
+  if (!recordTitle.trim() || !description.trim() || !/^\/(?!\/)[A-Za-z0-9._~/-]*$/.test(path) || path.split('/').some(part => part === '.' || part === '..')) throw Error('Page record needs a title, description, and an absolute canonical path');
+  if (feed && feed !== 'writing') throw Error('Unknown page feed');
+  title = escapeMetadata(recordTitle.replace(/[\r\n]+/g, ' '));
+  pageHead = `<meta name="description" content="${escapeMetadata(description)}"><link rel="canonical" href="https://randallb.com${escapeMetadata(path)}">`;
+  if (feed === 'writing') pageHead += '<link rel="alternate" href="/feed" title="Randall Bennett — Writing" type="application/rss+xml">';
+}
 const fence = '`'.repeat(3);
-const metadata = `${fence}rbel string bind=site/page-title\n${title}\n${fence}\n\n${fence}rbel string bind=site/title-suffix\n · Randall Bennett\n${fence}\n\n${fence}rbel string bind=site/page-head\n\n${fence}\n\n${fence}rbel string bind=site/nav-project\n\n${fence}\n\n${fence}rbel string bind=site/nav-writing\n\n${fence}\n\n${fence}rbel string bind=site/footer-content\n<span>Randall Bennett</span><span><a href="/projects">Projects</a> · <a href="/projects.json">Project data</a></span>\n${fence}\n`;
+const metadata = `${fence}rbel string bind=site/page-title\n${title}\n${fence}\n\n${fence}rbel string bind=site/title-suffix\n · Randall Bennett\n${fence}\n\n${fence}rbel string bind=site/page-head\n${pageHead}\n${fence}\n\n${fence}rbel string bind=site/nav-project\n\n${fence}\n\n${fence}rbel string bind=site/nav-writing\n\n${fence}\n\n${fence}rbel string bind=site/footer-content\n<span>Randall Bennett</span><span><a href="/projects">Projects</a> · <a href="/projects.json">Project data</a></span>\n${fence}\n`;
 const layout = await Deno.readTextFile(new URL('./layout.rbel.md', import.meta.url));
 // The shared layout inserts its argument exactly once. Keep large articles in
 // the host: transferring them through the Wasm text bridge is very slow.
@@ -45,6 +68,7 @@ const slot = `RBEL_CONTENT_${crypto.randomUUID().replaceAll('-', '')}`;
 let html = legacyLayout
   ? runtime.evaluateDocumentText('page.rbel.md', source, 'site/render', content)
   : runtime.evaluateDocumentsText([['metadata.rbel.md', metadata], ['page.rbel.md', source], ['layout.rbel.md', layout]], 'site/layout', slot);
+if (typeof html !== 'string') throw Error('RBel layout must return text');
 if (!legacyLayout) {
   if (html.split(slot).length !== 2) throw Error('Shared RBel layout must include its content exactly once');
   html = html.replace(slot, () => content);
