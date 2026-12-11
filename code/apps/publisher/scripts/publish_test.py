@@ -60,6 +60,9 @@ class PublishTests(unittest.TestCase):
         self.assertEqual(len(source_routes), 2)
         self.assertEqual({asset(r).decode() for r in source_routes}, {first, second})
         self.assertIn('/_rbel/worker.js', site['routes'])
+        self.assertIn('/_rbel/repl-worker.js', site['routes'])
+        self.assertIn('aria-controls="rbel-tools-menu"', html1)
+        self.assertIn('id="rbel-repl"', html1)
         self.assertIn('/_rbel/rbel.wasm', site['routes'])
         self.assertIn('generated:/_rbel/rbel.wasm', result['hashes'])
         self.manifest['routes']['/_rbel/worker.js'] = {'file': 'page.html', 'content_type': 'text/html'}

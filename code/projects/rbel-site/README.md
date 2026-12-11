@@ -38,6 +38,15 @@ Add `show=reading` to an RBel code or example block to show that block in Readin
 
 The local comparison fixture at `fixtures/style-guide.rbel.md` is an excerpt of the RBel style guide with illustrative code, string and example blocks. Use `preview.py --page` to preview it. Long articles use the shared layout's content slot; direct large text transfers through the bridge remain slow, including for legacy custom renderers.
 
+## Page tools and REPL
+
+The fixed Page tools control opens Reading, Literate, Source and REPL. The REPL
+opens alongside the selected view and stays open when the view changes. It loads
+the current page's RBel definitions on first use and keeps a browser-local
+session until reset or navigation. Reset clears the session and its displayed
+history. Stop or the 15-second timeout ends the worker and resets the session.
+Runnable examples embedded in the document continue to use their own runners.
+
 ## Build and preview
 
 The bridge is built from CWP revision `15d146981edd71e0bec0f6f1aabb36dad20036be`. Use a clean checkout of that revision and its Nix development shell:

@@ -243,7 +243,7 @@ def build(source: Path, output: Path):
                   "/_rbel/style.css": ((RBEL / "style.css").read_bytes(), "text/css; charset=utf-8"),
                   "/_rbel/layout.css": ((RBEL / "layout.css").read_bytes(), "text/css; charset=utf-8")}
         with tempfile.TemporaryDirectory(prefix="rbel-js-") as temp:
-            for name in ("main", "worker"):
+            for name in ("main", "worker", "repl-worker"):
                 output_js = Path(temp) / (name + ".js")
                 subprocess.run(["deno", "bundle", "--platform", "browser", "-o", str(output_js),
                                 str(RBEL / (name + ".ts"))], cwd=RBEL, check=True)
