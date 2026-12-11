@@ -232,6 +232,42 @@ Second [link](/writing).
         source_route = next(r for r in site['routes'] if r.startswith('/_rbel/source/'))
         self.assertEqual((self.output / 'assets' / site['routes'][source_route]['asset'].lstrip('/')).read_text(), page)
 
+    @unittest.skipUnless(shutil.which('deno') and (Path(os.environ.get('RBEL_WASM', Path(__file__).resolve().parents[3] / 'projects/rbel-site/rbel.wasm')).is_file()), 'built RBel Wasm required')
+    def test_show_reading_exposes_code_but_not_pending_blocks(self):
+        page = '''# Example
+
+```rbel code show=reading
+(def square (x) (* x x))
+```
+
+```rbel code
+(def private-definition () 1)
+```
+
+```rbel code show=reading pending
+(def inactive-definition () 2)
+```
+
+```rbel example runnable
+(square 7)
+=>
+49
+```
+'''
+        source = self.source / 'example.rbel.md'
+        source.write_text(page)
+        self.manifest['routes']['/example'] = {'file': source.name, 'format': 'rbel', 'content_type': 'text/html'}
+        self.write_manifest()
+        build(self.source, self.output)
+        site = json.loads((self.output / 'site-content.json').read_text())
+        html = (self.output / 'assets' / site['routes']['/example']['asset'].lstrip('/')).read_text()
+        self.assertIn('<figure class="rbel-block rbel-block-code"><figcaption>Code</figcaption><pre><code class="language-rbel" data-rbel-kind="code">(def square', html)
+        self.assertIn('data-rbel-literate-only hidden><figcaption>Code</figcaption><pre><code class="language-rbel" data-rbel-kind="code">(def private-definition', html)
+        self.assertIn('data-rbel-literate-only hidden><figcaption>Code · Pending</figcaption><pre><code class="language-rbel" data-rbel-kind="code">(def inactive-definition', html)
+        self.assertIn('class="rbel-runner"', html)
+        source_route = next(r for r in site['routes'] if r.startswith('/_rbel/source/'))
+        self.assertEqual((self.output / 'assets' / site['routes'][source_route]['asset'].lstrip('/')).read_text(), page)
+
     def test_drive_edit_changes_build_and_revision_without_code_change(self):
         first = build(self.source, self.output)
         (self.source / 'page.html').write_text('second')

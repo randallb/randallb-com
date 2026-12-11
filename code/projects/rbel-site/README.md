@@ -28,6 +28,14 @@ The publisher adds shared `/_rbel/` routes and a source route for each distinct 
 
 RBel pages open in Reading view. Active, unbound `rbel string` or `rbel type=string` blocks render as Markdown at their position in the page. Bound strings and ordinary code are available in Literate view; pending blocks do not render as reading content. Editable runnable examples remain visible. Literate shows the formatted code and string blocks alongside the document prose. Source fetches the complete original document, preserves it for selection and copying, and links to the raw source. Highlighting gives clear literal values and quoted data a data color, highlights a small set of unambiguous top-level code forms, and leaves uncertain names neutral. It is intentionally conservative rather than a complete semantic analysis.
 
+Add `show=reading` to an RBel code block to show that block in Reading as well as Literate. This is a site presentation directive; it does not change evaluation. A `pending` block remains hidden from Reading even if it has this directive.
+
+````markdown
+```rbel code show=reading
+(def square (x) (* x x))
+```
+````
+
 The local comparison fixture at `fixtures/style-guide.rbel.md` is an excerpt of the RBel style guide with illustrative code, string and example blocks. Use `preview.py --page` to preview it. Long articles use the shared layout's content slot; direct large text transfers through the bridge remain slow, including for legacy custom renderers.
 
 ## Build and preview

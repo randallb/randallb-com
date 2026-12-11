@@ -37,7 +37,8 @@ const tokens = documentTokens.flatMap(token => {
   } else {
     content = `<pre><code class="language-rbel" data-rbel-kind="${string ? 'string' : prose ? 'prose' : 'code'}">${escape(token.text)}\n</code></pre>`;
   }
-  const figure = `<figure class="rbel-block rbel-block-${label.toLowerCase()}"${((example && args.includes('runnable')) || prose) && !isPending ? '' : ' data-rbel-literate-only hidden'}><figcaption>${label}${binding ? ` · ${escape(binding.slice(5))}` : ''}${pending}</figcaption>${content}</figure>`;
+  const showCode = args.includes('show=reading') && !string && !example && !prose;
+  const figure = `<figure class="rbel-block rbel-block-${label.toLowerCase()}"${((example && args.includes('runnable')) || prose || showCode) && !isPending ? '' : ' data-rbel-literate-only hidden'}><figcaption>${label}${binding ? ` · ${escape(binding.slice(5))}` : ''}${pending}</figcaption>${content}</figure>`;
   const reading = pageString ? `<div data-rbel-reading-only>${marked.parse(token.text, {async:false})}</div>` : '';
   return [{type:'html' as const, raw:token.raw, block:true, pre:false, text:reading + figure}];
 });
