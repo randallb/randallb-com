@@ -1,0 +1,6 @@
+.rbel-runner textarea { display:block; box-sizing:border-box; width:100%; min-height:6rem; padding:1rem; margin:.5rem 0; font:0.95rem/1.5 ui-monospace,monospace; }
+.rbel-runner button { padding:.5rem 1rem; margin:.5rem .5rem .5rem 0; font:inherit; }
+.rbel-runner pre, pre:has(code.language-rbel) { padding:1rem; border:1px solid #8886; border-radius:.4rem; background:#8882; overflow:auto; }
+code.language-rbel .keyword { color:#b65cf2; font-weight:bold; } code.language-rbel .string { color:#3a9b63; } code.language-rbel .comment { color:#888; } code.language-rbel .token { color:#c8792b; }
+:root { color-scheme: light dark; font-family: system-ui,sans-serif; line-height:1.6; }
+body { margin:0; } main { max-width:52rem; margin:4rem auto; padding:0 1.5rem; }

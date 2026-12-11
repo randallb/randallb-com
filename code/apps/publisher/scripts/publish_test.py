@@ -1,5 +1,7 @@
 """Validate source isolation and content-change behavior of the Drive publisher."""
 import json
+import os
+import shutil
 from pathlib import Path
 import tempfile
 import unittest
@@ -22,6 +24,35 @@ class PublishTests(unittest.TestCase):
 
     def write_manifest(self):
         (self.source / 'site.json').write_text(json.dumps(self.manifest))
+
+    @unittest.skipUnless(shutil.which('deno') and (Path(os.environ.get('RBEL_WASM', Path(__file__).resolve().parents[3] / 'projects/rbel-site/rbel.wasm')).is_file()), 'built RBel Wasm required')
+    def test_rbel_pages_have_distinct_sources_and_generated_assets(self):
+        sample = Path(__file__).resolve().parents[3] / 'projects/rbel-site/example.rbel.md'
+        first = sample.read_text()
+        (self.source / 'one.rbel.md').write_text(first)
+        (self.source / 'two.rbel.md').write_text(first.replace('square', 'cube').replace('(* x x)', '(* x x x)'))
+        for route, name in [('/one', 'one.rbel.md'), ('/two', 'two.rbel.md')]:
+            self.manifest['routes'][route] = {'file': name, 'format': 'rbel', 'content_type': 'text/html'}
+        self.write_manifest()
+        result = build(self.source, self.output)
+        site = json.loads((self.output / 'site-content.json').read_text())
+        def asset(route):
+            return (self.output / 'assets' / site['routes'][route]['asset'].lstrip('/')).read_bytes()
+        html1, html2 = asset('/one').decode(), asset('/two').decode()
+        self.assertIn('class="rbel-runner"', html1)
+        self.assertIn('(square 7)', html1)
+        self.assertIn('(cube 7)', html2)
+        self.assertNotIn('(def site/render', html1)
+        source_routes = [r for r in site['routes'] if r.startswith('/_rbel/source/')]
+        self.assertEqual(len(source_routes), 2)
+        self.assertEqual({asset(r).decode() for r in source_routes}, {first, first.replace('square', 'cube').replace('(* x x)', '(* x x x)')})
+        self.assertIn('/_rbel/worker.js', site['routes'])
+        self.assertIn('/_rbel/rbel.wasm', site['routes'])
+        self.assertIn('generated:/_rbel/rbel.wasm', result['hashes'])
+        self.manifest['routes']['/_rbel/worker.js'] = {'file': 'page.html', 'content_type': 'text/html'}
+        self.write_manifest()
+        with self.assertRaisesRegex(ValueError, 'reserved'):
+            build(self.source, self.output)
 
     def test_drive_edit_changes_build_and_revision_without_code_change(self):
         first = build(self.source, self.output)

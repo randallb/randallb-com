@@ -9,6 +9,7 @@ snapshots.
 | [Bel in WebAssembly](bel-wasm/readme.md) | Rust-hosted Bel bootstrap and Bel-written Wasm compilers   | Rust 1.95.0; Python 3; Node/npm for Wasm checks |
 | [Ink on Deno](ink-on-deno/README.md)     | React/Ink terminal chat interface and executable packaging | Deno 2.9+; macOS/tmux for terminal tests        |
 | [CWR VCS](cwr-vcs/README.md)             | Signed proposals, review, CI, and integration demo         | Node 24+ and npm                                |
+| [RBel site preview](rbel-site/README.md) | Generate a literate RBel page with a runnable example      | Deno, Python, and pinned RBel Wasm              |
 
 Each directory is independently usable. Follow its README from that directory.
 ORIGIN.json, LICENSE, and NOTICE.txt preserve the original wlp-mono revision and
