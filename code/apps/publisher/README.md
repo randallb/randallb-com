@@ -21,6 +21,23 @@ A route can map an RBel document as HTML, for example:
 
 The pinned RBel Wasm bridge is included with the [RBel page instructions](../../projects/rbel-site/README.md). New RBel pages use a shared literate RBel layout and the site theme; documents with an existing `site/render` keep their custom layout. The publisher generates HTML and shared browser assets during each build. Paths under `/_rbel/` are reserved; the RBel document source is published under a content-addressed path. Runnable examples are opt-in with `rbel example runnable` fences. Non-RBel routes continue to use the existing publishing workflow.
 
+## Writing collection
+
+A published article's `site/page` record opts in with `(collection "writing")`
+and an ISO UTC timestamp such as `(date "2026-02-26T18:04:28Z")` alongside its
+title, description and canonical path. Map that path to the RBel page in
+`site.json`. Aliases do not create extra entries. The writing index places an
+RBel code block with `id=site-writing-list` and `(set site/writing-list 'writing)`
+where the generated list belongs. Items appear newest first.
+
+Map the feed route to the RSS channel template using `format: "writing-feed"`.
+Its channel details are retained; items come from the same page records. For new
+articles, mark the unbound Markdown string containing the article text with
+`id=article-body` so the feed includes its full content. Existing pages may use
+one `<div class="article-body">` as a compatibility path. Article links are stable
+feed identifiers; the date must be a valid UTC timestamp. Invalid records,
+missing canonical routes, duplicate paths, or missing article bodies fail the build.
+
 ## Publish from Drive
 
 Use Python 3.9+, Deno 2 and Node/npm. With the Website folder synced locally:
