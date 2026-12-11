@@ -6,6 +6,7 @@ import subprocess
 from pathlib import Path
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from publish import build, MAX_SOURCE_BYTES
 
 
@@ -279,6 +280,52 @@ Second [link](/writing).
         self.assertIn('class="rbel-runner"', html)
         source_route = next(r for r in site['routes'] if r.startswith('/_rbel/source/'))
         self.assertEqual((self.output / 'assets' / site['routes'][source_route]['asset'].lstrip('/')).read_text(), page)
+
+    @unittest.skipUnless(shutil.which('deno') and (Path(os.environ.get('RBEL_WASM', Path(__file__).resolve().parents[3] / 'projects/rbel-site/rbel.wasm')).is_file()), 'built RBel Wasm required')
+    def test_writing_index_and_feed_share_article_records(self):
+        index = """```rbel code id=site-writing-list
+(set site/writing-list 'writing)
+```
+"""
+        (self.source / 'index.rbel.md').write_text(index)
+        self.manifest['routes']['/writing'] = {'file': 'index.rbel.md', 'format': 'rbel', 'content_type': 'text/html'}
+        template = '<rss version="2.0"><channel><title>Writing</title><link>https://randallb.com</link><description>Posts</description><item><title>Old placeholder</title></item></channel></rss>'
+        (self.source / 'feed.xml').write_text(template)
+        self.manifest['routes']['/feed'] = {'file': 'feed.xml', 'format': 'writing-feed', 'content_type': 'application/rss+xml'}
+        def article(slug, title, date, body):
+            return f"""```rbel code id=site-record
+(set site/page '((title "{title}") (description "Description {title}") (path "/p/{slug}") (collection "writing") (date "{date}")))
+```
+```rbel string
+<div class="article-body"><p>{body}</p></div>
+```
+"""
+        for slug, title, date in [('older', 'Older', '2026-01-01T00:00:00Z'), ('newer', 'Newer & More', '2026-02-01T00:00:00Z')]:
+            name = slug + '.rbel.md'
+            (self.source / name).write_text(article(slug, title, date, title + ' body'))
+            self.manifest['routes']['/p/' + slug] = {'file': name, 'format': 'rbel', 'content_type': 'text/html'}
+        self.manifest['routes']['/alias'] = self.manifest['routes']['/p/newer']
+        self.write_manifest()
+        def result():
+            build(self.source, self.output)
+            site = json.loads((self.output / 'site-content.json').read_text())
+            def asset(route): return (self.output / 'assets' / site['routes'][route]['asset'].lstrip('/')).read_text()
+            return asset('/writing'), ET.fromstring(asset('/feed'))
+        index_html, feed = result()
+        self.assertLess(index_html.index('Newer &amp; More'), index_html.index('Older'))
+        items = feed.findall('./channel/item')
+        self.assertEqual([item.findtext('title') for item in items], ['Newer & More', 'Older'])
+        self.assertEqual(items[0].findtext('guid'), 'https://randallb.com/p/newer')
+        self.assertIn('Newer & More body', items[0].findtext('{http://purl.org/rss/1.0/modules/content/}encoded'))
+        self.assertEqual(items[0].findtext('pubDate'), 'Sun, 01 Feb 2026 00:00:00 GMT')
+        (self.source / 'newer.rbel.md').write_text(article('newer', 'Updated', '2026-02-01T00:00:00Z', 'Revised body').replace('```rbel string\n<div class="article-body"><p>Revised body</p></div>', '```rbel string id=article-body\nRevised **body**'))
+        index_html, feed = result()
+        self.assertIn('Updated', index_html)
+        self.assertEqual(feed.findtext('./channel/item/title'), 'Updated')
+        self.assertIn('Revised <strong>body</strong>', feed.findtext('./channel/item/{http://purl.org/rss/1.0/modules/content/}encoded'))
+        (self.source / 'newer.rbel.md').write_text(article('newer', 'Updated', 'invalid', 'body'))
+        with self.assertRaises(subprocess.CalledProcessError):
+            result()
 
     def test_drive_edit_changes_build_and_revision_without_code_change(self):
         first = build(self.source, self.output)

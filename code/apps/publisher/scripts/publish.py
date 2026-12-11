@@ -9,6 +9,10 @@ from pathlib import Path
 import subprocess
 import shutil
 import tempfile
+from html.parser import HTMLParser
+import xml.etree.ElementTree as ET
+from datetime import datetime
+from email.utils import format_datetime
 from urllib.parse import urlsplit, unquote
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -29,6 +33,7 @@ def build(source: Path, output: Path):
     source_cache = {}
     rbel_sources = {}
     rbel_enabled = False
+    writing = None
 
     def rbel_page(name, source_bytes):
         nonlocal rbel_enabled
@@ -45,7 +50,8 @@ def build(source: Path, output: Path):
             output_page = Path(temp) / "page.html"
             page.write_bytes(source_bytes)
             subprocess.run(["deno", "run", "--allow-read", "--allow-write", str(RBEL / "generate.ts"),
-                            str(wasm), str(page), str(output_page), source_url], cwd=RBEL, check=True)
+                            str(wasm), str(page), str(output_page), source_url] + (["writing"] if writing is not None else []),
+                           input=json.dumps(writing).encode() if writing is not None else None, cwd=RBEL, check=True)
             return output_page.read_bytes()
 
     def read_file(name):
@@ -73,6 +79,86 @@ def build(source: Path, output: Path):
     routes = manifest.get("routes")
     if not isinstance(routes, dict) or "/" not in routes:
         raise ValueError("A routes object with a homepage is required")
+
+    # The collection consists of mapped RBel pages explicitly marked as writing.
+    if any(isinstance(row, dict) and row.get("format") == "writing-feed" for row in routes.values()):
+        wasm = Path(os.environ.get("RBEL_WASM", RBEL / "rbel.wasm"))
+        if hashlib.sha256(wasm.read_bytes()).hexdigest() != RBEL_SHA256:
+            raise ValueError("RBel Wasm does not match the pinned digest")
+        names = sorted({row["file"] for row in routes.values() if isinstance(row, dict) and row.get("format") == "rbel"})
+        for name in names:
+            read_file(name)
+        paths = [str((source / name).resolve(strict=True)) for name in names]
+        result = subprocess.run(["deno", "run", "--allow-read", str(RBEL / "collect-writing.ts"), str(wasm)],
+                                input=json.dumps(paths).encode(), stdout=subprocess.PIPE, cwd=RBEL, check=True)
+        writing = json.loads(result.stdout)
+        seen = set()
+        for article in writing:
+            article["file"] = str(Path(article["file"]).relative_to(source))
+            route = article["path"]
+            if route in seen or route not in routes or routes[route].get("file") != article["file"]:
+                raise ValueError("Writing record must have a unique mapped canonical path")
+            seen.add(route)
+        writing.sort(key=lambda article: (article["date"], article["path"]), reverse=True)
+
+    class ArticleBody(HTMLParser):
+        def __init__(self):
+            super().__init__(convert_charrefs=False)
+            self.depth = 0
+            self.parts = []
+            self.found = 0
+        def handle_starttag(self, tag, attrs):
+            if self.depth:
+                self.parts.append(self.get_starttag_text())
+                if tag == "div": self.depth += 1
+            elif tag == "div" and "article-body" in dict(attrs).get("class", "").split():
+                self.depth = 1
+                self.found += 1
+        def handle_startendtag(self, tag, attrs):
+            if self.depth: self.parts.append(self.get_starttag_text())
+        def handle_endtag(self, tag):
+            if not self.depth: return
+            if tag == "div":
+                self.depth -= 1
+                if not self.depth: return
+            self.parts.append(f"</{tag}>")
+        def handle_data(self, data):
+            if self.depth: self.parts.append(data)
+        def handle_entityref(self, name):
+            if self.depth: self.parts.append(f"&{name};")
+        def handle_charref(self, name):
+            if self.depth: self.parts.append(f"&#{name};")
+        def handle_comment(self, data):
+            if self.depth: self.parts.append(f"<!--{data}-->")
+
+    def writing_feed(template):
+        root = ET.fromstring(template)
+        channel = root.find("channel")
+        if root.tag != "rss" or channel is None:
+            raise ValueError("Writing feed needs an RSS channel template")
+        for item in channel.findall("item"): channel.remove(item)
+        ET.register_namespace("content", "http://purl.org/rss/1.0/modules/content/")
+        ET.register_namespace("dc", "http://purl.org/dc/elements/1.1/")
+        for article in writing:
+            row = routes[article["path"]]
+            key = (row["file"], "rbel", row["content_type"])
+            entry(row)
+            body = article.get("body")
+            if body is None:
+                parser = ArticleBody()
+                parser.feed(files[key].decode("utf-8"))
+                if parser.found != 1 or parser.depth:
+                    raise ValueError("Each writing page needs an article-body string or legacy article-body div")
+                body = "".join(parser.parts)
+            item = ET.SubElement(channel, "item")
+            link = "https://randallb.com" + article["path"]
+            for tag, value in [("title", article["title"]), ("description", article["description"]), ("link", link)]:
+                ET.SubElement(item, tag).text = value
+            ET.SubElement(item, "guid", {"isPermaLink": "false"}).text = link
+            ET.SubElement(item, "{http://purl.org/dc/elements/1.1/}creator").text = "Randall Bennett"
+            ET.SubElement(item, "pubDate").text = format_datetime(datetime.fromisoformat(article["date"].replace("Z", "+00:00")), usegmt=True)
+            ET.SubElement(item, "{http://purl.org/rss/1.0/modules/content/}encoded").text = body.strip()
+        return ET.tostring(root, encoding="utf-8", xml_declaration=True)
 
     analytics = manifest.get("posthog")
     analytics_tag = None
@@ -102,7 +188,7 @@ def build(source: Path, output: Path):
         name = row.get("file")
         content_type = row.get("content_type")
         page_format = row.get("format")
-        if page_format not in (None, "rbel"):
+        if page_format not in (None, "rbel", "writing-feed"):
             raise ValueError("Unsupported page format")
         if not isinstance(content_type, str) or not content_type or any(
             ord(char) < 32 or ord(char) > 126 for char in content_type
@@ -111,6 +197,10 @@ def build(source: Path, output: Path):
         key = (name, page_format, content_type)
         if key not in files:
             data = read_file(name)
+            if page_format == "writing-feed":
+                if writing is None or content_type.split(";")[0] != "application/rss+xml":
+                    raise ValueError("Writing feeds require RSS content type")
+                data = writing_feed(data)
             if page_format == "rbel":
                 if not name.endswith(".rbel.md") or content_type.split(";")[0] != "text/html":
                     raise ValueError("RBel pages require .rbel.md source and text/html content type")

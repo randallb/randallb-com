@@ -1,6 +1,7 @@
 import { marked } from 'npm:marked@16.4.2';
 import { RbelRuntime } from './runtime.ts';
-const [wasmPath, pagePath, outputPath, sourceUrl] = Deno.args;
+const [wasmPath, pagePath, outputPath, sourceUrl, collectionMode] = Deno.args;
+const writing: { title: string; description: string; path: string; date: string }[] = collectionMode === "writing" ? JSON.parse(await new Response(Deno.stdin.readable).text()) : [];
 if (!wasmPath || !pagePath || !outputPath || !sourceUrl) throw Error('Usage: generate.ts WASM PAGE OUTPUT SOURCE_URL');
 const wasm = await Deno.readFile(wasmPath), source = await Deno.readTextFile(pagePath);
 const escape = (s: string) => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
@@ -58,8 +59,14 @@ const tokens = grouped.flatMap(token => {
   }
   const showCode = args.includes('show=reading') && !string && !example && !prose;
   const figure = `<figure class="rbel-block rbel-block-${label.toLowerCase()}"${((example && args.includes('runnable')) || showCode) && !isPending ? '' : ' data-rbel-literate-only hidden'}><figcaption>${label}${binding ? ` · ${escape(binding.slice(5))}` : ''}${pending}</figcaption>${content}</figure>`;
+  const writingList = args.includes('id=site-writing-list') ? `<ul class="post-list">${writing.map(post => {
+    const date = new Date(post.date);
+    const displayDate = new Intl.DateTimeFormat('en-US', {timeZone:'UTC', month:'long', day:'numeric', year:'numeric'}).format(date);
+    return `<li><p class="article-meta"><time datetime="${escape(post.date.slice(0,10))}">${escape(displayDate)}</time></p><h2><a href="${escape(post.path)}">${escape(post.title)}</a></h2><p>${escape(post.description)}</p></li>`;
+  }).join('')}</ul>` : '';
+  if (args.includes('id=site-writing-list') && collectionMode !== 'writing') throw Error('Writing collection is not enabled');
   const visibleString = pageString ? `<div class="rbel-rendered-string"><div class="rbel-block-label" data-rbel-literate-only hidden>String</div>${marked.parse(token.text, {async:false})}</div>` : figure;
-  return [{type:'html' as const, raw:token.raw, block:true, pre:false, text:visibleString}];
+  return [{type:'html' as const, raw:token.raw, block:true, pre:false, text:visibleString + writingList}];
 });
 const rendered = marked.parser(tokens);
 const content = `<nav class="rbel-views" aria-label="Document view" hidden><button type="button" data-rbel-view="reading" aria-pressed="true">Reading</button><button type="button" data-rbel-view="literate" aria-pressed="false">Literate</button><button type="button" data-rbel-view="source" aria-pressed="false">Source</button></nav><noscript><p><a href="${escape(sourceUrl)}">View raw source</a></p></noscript><div data-rbel-panel="reading" data-rbel-mode="reading">${rendered}</div><section data-rbel-panel="source" hidden aria-label="Complete RBel source"><div class="rbel-source-heading"><span>Complete RBel source</span><a href="${escape(sourceUrl)}">Open raw source</a></div><pre class="rbel-source"><code class="rbel-source-code" data-source="${escape(sourceUrl)}">Loading source…</code></pre></section>`;
